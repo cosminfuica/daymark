@@ -112,6 +112,7 @@ test('phone entry, custom deadline, overlapping calendar events, search, privacy
   await p.locator('#search').fill('nobody');
   await p.locator('#reset').click();
   await p.locator('#privacy').click();
+  assert.equal(await p.locator('#editor').isVisible(), false);
   assert.doesNotMatch(await p.locator('body').innerText(), /private@|€/);
   await p.locator('[data-edit]').click();
   await p.getByText('Show account details?').waitFor();

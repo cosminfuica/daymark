@@ -457,6 +457,12 @@ themePreference.onchange = () => {
 $('privacy').onclick = () => {
   quick.dismiss();
   view.private = !view.private;
+  if (view.private) {
+    // A closing dialog can still show the email during its exit transition.
+    for (const dialog of document.querySelectorAll('dialog:not([open])')) {
+      for (const animation of dialog.getAnimations()) animation.finish();
+    }
+  }
   $('privacy').title = view.private ? 'Show accounts and prices' : 'Hide accounts and prices';
   $('privacy').setAttribute('aria-label', $('privacy').title);
   $('privacy').innerHTML = icon(view.private ? 'eye-off' : 'eye');
