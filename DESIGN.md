@@ -56,6 +56,8 @@ Layout: Service, plan and purchase controls - pair related choices and let the d
 
 Layout: Find email and end date filters - put the service above a ranked list or optional dates -> stack (https://github.com/changeroa/StyleGallery/blob/main/patterns/stacking/stack.md). Each dialog owns scrolling. Wrap addresses in full and avoid horizontal scrolling or a nested results pane.
 
+Layout: Suspended logins - keep one warning per affected service below the email summary, even in compact view. Stack warnings in the account feed. Pair a named service with a review button and keep text legible when it wraps.
+
 ## 5. Components and behavior
 
 **Email accounts** groups services by login. Start with the login, active service count and the first and most recent signup for that email. Next show spend by currency and each service's status and dates. Third, update a single service or see earlier periods. Use [expanded accounts](docs/overview.png) for direct access. Keep the service names in a [compact view](docs/compact.png) when collapsed. Choose Add account for a new email or Add service beside the right email. Do not copy the same address into every visible detail row. The filter for inactive emails finds addresses with no active service. Service-level filters preserve the overall email summary.
@@ -73,6 +75,8 @@ Layout: Find email and end date filters - put the service above a ranked list or
 **Find email** opens from the overview. Choose a service, see the recommended email with its last end date and elapsed time, then choose **Use email** to prepare a new entry. Rank the other eligible addresses below it using the same rule. An email with an older period and a recent return ranks by its most recent end. Exclude current access, scheduled periods and uncertain latest ends for that service. Offer to exclude emails busy with other services. Keep the date next to the address and allow the result to be checked in history. Do not rank emails with no known end as the oldest or change a subscription automatically.
 
 **Filters** follow the same dialog pattern. Select a service, optional inclusive end date range and order, then **Apply filters**. Show active choices above the accounts as removable buttons. For end date order compare the latest known end per matching email, with undated entries last. Filters keep the rest of the account summary intact.
+
+**Suspensions** apply to one email and service across plans, dates and stores. Show the warning above the service list and on the affected service. Let people report it from subscription actions or add a suspended login directly. Keep billing, reminders, claims and historical entries independent. Skip the email for this service in Find email and explain the exclusion. Allow clearing the report after confirming access has returned.
 
 **Data and appearance** provide backup and recovery and a choice of system, light or dark. A first visit to the standalone file uses labeled, disposable examples. One action hides them. The first personal save starts a separate list.
 
@@ -99,6 +103,9 @@ Leave out sign-in, provider credentials, ads, fabricated spend trends, decorativ
 |Price missing or changed by hand|Editable value and any available suggestion|Type a price or use the suggested one|Local lookup|Silent currency conversion or overwriting an override|Choose a price or save|
 |Custom service or plan|Relevant name field|Fill the name|None|A hidden required input|Choose a preset or save|
 |Search for a new subscription|Service and the oldest qualifying latest end|Use email or change service|Rank current records|Stale recommendation after a sync|Open editor or dismiss|
+|Suspension reported|Named service and accessible warning even when collapsed|Review or clear report|Save once for this email and service|Cancel billing or erase dates|Clear after access returns|
+|Suspended email selected|Warning in editor and quick actions|Change email, record history or check access|Check again on save|Start, schedule, resume or recommend the affected login|New choice or report cleared|
+|Report cleared|Usual account and eligible actions|Review the service|Remove the selected report|Start a plan or remove a newer report|Next action|
 |No eligible email|Reason and way to add a record|Pick a different service or add an account|None|Invented end dates|New choice or dismiss|
 |Privacy on|Masked names and amounts|Confirm opening the editor|None|Raw address in recommendations or attributes|Explicit reveal or dismiss|
 |Date range reversed|Native date validation|Correct either date|None|A partial filter|Valid range or reset|

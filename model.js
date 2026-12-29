@@ -53,7 +53,8 @@ const Ledger = (catalog => {
 
   function describe(record, on) {
     let state = 'Active';
-    if (record.status === 'inactive') state = 'Inactive';
+    if (record.status === 'suspended') state = 'Suspended';
+    else if (record.status === 'inactive') state = 'Inactive';
     else if (record.status === 'canceled' && (!record.until || record.until < on)) state = 'Canceled';
     else if (record.start > on) state = 'Scheduled';
     else if (record.status === 'canceled') state = 'Ending';
@@ -96,12 +97,29 @@ const Ledger = (catalog => {
     return email.trim().toLowerCase();
   }
 
+  function sameLogin(a,b) {
+    return accountKey(a.account) === accountKey(b.account) && catalog.serviceKey(a.service) === catalog.serviceKey(b.service);
+  }
+
+  function suspension(records, login) {
+    return records.find(r => r.status === 'suspended' && sameLogin(r,login));
+  }
+
+  function startsAccess(original, updated, on) {
+    if (!currentOrScheduled(updated,on)) return false;
+    if (!original || !sameLogin(original,updated) || !currentOrScheduled(original,on)) return true;
+    if (updated.status === 'active' && original.status !== 'active') return true;
+    return updated.start !== original.start && (updated.start >= on || original.start > on);
+  }
+
   function accounts(records, on) {
     const groups = new Map();
     for (const record of records) {
       const key = accountKey(record.account);
-      if (!groups.has(key)) groups.set(key, {key, email:record.account.trim(), records:[]});
-      groups.get(key).records.push(record);
+      if (!groups.has(key)) groups.set(key, {key, email:record.account.trim(), records:[], suspensions:[]});
+      const group = groups.get(key);
+      if (record.status === 'suspended') group.suspensions.push(record);
+      else group.records.push(record);
     }
     return Array.from(groups.values(), group => {
       const services = new Set(), active = new Set(), dates = [];
@@ -142,8 +160,8 @@ const Ledger = (catalog => {
   function recommend(records, service, on, idleOnly = false) {
     const wanted = catalog.serviceKey(service);
     const choices = [];
-    accounts(records,on).forEach(({key,email,records,active},index) => {
-      if (idleOnly && active) return;
+    accounts(records,on).forEach(({key,email,records,active,suspensions},index) => {
+      if ((idleOnly && active) || suspensions.some(r=>catalog.serviceKey(r.service) === wanted)) return;
       let latest = null, lastStart = '', unknown = '';
       for (const record of records) {
         if (!record.start || catalog.serviceKey(record.service) !== wanted) continue;
@@ -197,7 +215,7 @@ const Ledger = (catalog => {
   }
 
   function actions(record, on) {
-    if (!record.service) return [];
+    if (!record.service || record.status === 'suspended') return [];
     const {state, deadline, earlier} = describe(record, on);
     const choices = state === 'Active' ? ['stop','end'] : state === 'Ending' ? ['resume','end'] : ['start'];
     if (deadline && record.start <= on) choices.push(record.claimed ? 'unclaim' : 'claim');
@@ -282,9 +300,17 @@ const Ledger = (catalog => {
     const channel = value => value === undefined || typeof value === 'string' && Object.hasOwn(catalog.channels,value);
     const text = (value, limit, required = false) => typeof value === 'string' &&
       value.length <= limit && (!required || value.trim().length > 0);
-    if (!r || typeof r.id !== 'string' || !/^[\w-]{1,64}$/.test(r.id) ||
-        !(r.service === '' && r.status === 'inactive' && !r.plan || text(r.service, 80, true)) ||
-        !text(r.account, 180, true) ||
+    if (!r || typeof r.id !== 'string' || !/^[\w-]{1,64}$/.test(r.id) || !text(r.account,180,true)) {
+      throw new Error('Check the entry ID and account.');
+    }
+    if (r.status === 'suspended') {
+      if (!text(r.service,80,true) || !validDate(r.reported) ||
+          Object.keys(r).some(key => !['id','account','service','status','reported'].includes(key))) {
+        throw new Error('Check the suspended service and report date.');
+      }
+      return;
+    }
+    if (!(r.service === '' && r.status === 'inactive' && !r.plan || text(r.service, 80, true)) ||
         !text(r.plan, 80) || !text(r.notes, 1000) || !channel(r.via) ||
         !['active', 'canceled', 'inactive'].includes(r.status) ||
         !Object.hasOwn(cycles, r.cycle) || typeof r.cycle !== 'string' ||
@@ -349,6 +375,7 @@ const Ledger = (catalog => {
   }
 
   function savedKey(record) {
+    if (record.status === 'suspended') return JSON.stringify(['suspended',accountKey(record.account),catalog.serviceKey(record.service)]);
     // Two separately saved plans can start and end on the same day.
     return record.ended ? record.id : entryKey(record);
   }
@@ -371,12 +398,19 @@ const Ledger = (catalog => {
     return records.concat(incoming.filter(r => !ids.has(r.id) && !keys.has(savedKey(r))));
   }
 
-  function change(records, original, updated) {
+  function change(records, original, updated, on = today(), undoReportId) {
     if (original && JSON.stringify(records.find(r => r.id === original.id)) !== JSON.stringify(original)) {
       throw new Error('This entry changed in another tab or on another device. Reopen it to see the latest version.');
     }
     if (!updated) return records.filter(r => r.id !== original.id);
     checkRecord(updated);
+    const report = suspension(records,updated);
+    if (report) {
+      if (updated.status === 'suspended') throw new Error('This email is already marked suspended for this service.');
+      if (startsAccess(original,updated,on) && (!original || report.id !== undoReportId)) {
+        throw new Error('This email is suspended for this service. Choose another email or clear the suspension once access returns.');
+      }
+    }
     if (!updated.service && records.some(r => r.id !== original?.id && accountKey(r.account) === accountKey(updated.account))) {
       throw new Error('That email is already listed. Add a service to it from the overview.');
     }
@@ -390,7 +424,8 @@ const Ledger = (catalog => {
     if (records.some(r => r.id !== original?.id && (r.id === updated.id || savedKey(r) === key))) {
       throw new Error('This plan is already listed for that account. Change the login or edit the existing entry.');
     }
-    return original ? records.map(r => r.id === original.id ? updated : r) : [updated, ...records];
+    if (original) return records.map(r => r.id === original.id ? updated : r);
+    return updated.status === 'suspended' ? [...records,updated] : [updated, ...records];
   }
 
   function samples(on) {
@@ -410,7 +445,7 @@ const Ledger = (catalog => {
   }
 
   return { cycles, currencies, today, shift, distance, addMonths, nextRenewal, describe, summarize,
-    accountKey, accounts, lastEnd, currentOrScheduled, recommend, actions, apply, timeline, events,
+    accountKey, accounts, suspension, startsAccess, lastEnd, currentOrScheduled, recommend, actions, apply, timeline, events,
     priceCents, parseBackup, merge, change, samples };
 })(typeof module === 'undefined' ? Catalog : require('./catalog.js'));
 

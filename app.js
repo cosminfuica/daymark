@@ -7,7 +7,8 @@ const longDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeri
 const motionOff = matchMedia('(prefers-reduced-motion: reduce)');
 const filters = {
   all: 'All statuses', active: 'Active plans', open: 'Open withdrawal windows',
-  week: 'Renews within 7 days', ending: 'Ending', ended: 'Ended', canceled: 'Ended or canceled', inactive: 'Inactive services', scheduled: 'Scheduled', claimed: 'Withdrawal claimed'
+  week: 'Renews within 7 days', ending: 'Ending', ended: 'Ended', canceled: 'Ended or canceled',
+  inactive: 'Inactive services', scheduled: 'Scheduled', claimed: 'Withdrawal claimed', suspended: 'Suspended logins'
 };
 const orders = {
   added: 'Recently added', priority: 'Open windows first', email: 'Email', first:'First subscription', latest:'Latest subscription',
@@ -70,7 +71,7 @@ function daysLeft(remaining) {
   return remaining === 0 ? 'Ends today' : remaining === 1 ? '1 day left' : remaining + ' days left';
 }
 
-function serviceRow({record:r, meta, label}) {
+function serviceRow({record:r, meta, label, suspended}) {
   const renewal = meta.next ? dateText(meta.next) :
     r.ended ? 'Ended ' + dateText(r.ended) :
     r.until ? `${r.until >= view.day ? 'Ends' : 'Ended'} ${dateText(r.until, r.until >= view.day)}` : 'None';
@@ -88,7 +89,8 @@ function serviceRow({record:r, meta, label}) {
     <td class="provider"><div class="pair">
       <button class="grip icon" data-grab aria-controls="action-dock" aria-expanded="false" title="Drag or click for quick actions" aria-label="Quick actions for ${name}">${icon('grip-vertical')}</button>
       <button class="service" data-edit><span class="sr">Edit </span>${logo(r.service)}
-        <span><strong>${escapeHTML(r.service)}</strong>${description ? `<small>${escapeHTML(description)}</small>` : ''}</span>
+        <span><strong>${escapeHTML(r.service)}</strong>${description ? `<small>${escapeHTML(description)}</small>` : ''}
+          ${suspended ? '<small class="login-warning">Login suspended</small>' : ''}</span>
         ${view.private ? '' : `<span class="sr"> for ${escapeHTML(r.account)}</span>`}
       </button></div></td>
     <td class="access"><span class="status ${meta.state.toLowerCase()}">${label}</span></td>
@@ -108,12 +110,13 @@ function accountTitle(group) {
 function emailPanel(group, n) {
   const folded = view.folded.has(group.key);
   const {first, latest, stats, active, total, items} = group;
-  const key = group.records[0].id;
+  const key = (group.records[0] || group.suspensions[0]).id;
+  const reports = group.suspensions.filter(r => !view.service || Catalog.serviceKey(r.service) === Catalog.serviceKey(view.service));
   const title = escapeHTML(accountTitle(group));
   const initials = group.email.split('@').slice(0,2).map(s => Array.from(s)[0] || '').join('').toUpperCase();
   const amount = stats.costs.map(c => money(c.monthly,c.currency,true)).join(' · ');
   const totalText = view.private ? '••••' : amount ? amount + (stats.unknown ? '*' : '') : stats.unknown ? 'Not set' : '—';
-  const count = !total ? 'No services yet' : total === 1 ? (active ? '1 active service' : '1 inactive service') :
+  const count = !total ? (reports.length ? 'No subscriptions' : 'No services yet') : total === 1 ? (active ? '1 active service' : '1 inactive service') :
     `${active} of ${total} services active`;
   const detail = `services-${key}`;
   return `<article class="panel email-panel" data-owner="${key}" aria-labelledby="email-${key}" style="--n:${n}">
@@ -132,26 +135,31 @@ function emailPanel(group, n) {
       <div class="email-tools">
         <button data-add-service class="button" aria-label="Add service for ${title}" title="Add a service to this account">${icon('plus')}<span>Add service</span></button>
         <button data-history class="icon" title="Subscription history" aria-label="Subscription history for ${title}">${icon('history')}</button>
-        ${total ? `<button data-fold class="icon" aria-controls="${detail}" aria-expanded="${!folded}" aria-label="${folded ? 'Expand' : 'Collapse'} ${title}" title="${folded ? 'Expand' : 'Collapse'} services">${icon('chevron-down')}</button>` :
-        `<button data-edit data-id="${key}" class="icon" title="Edit email" aria-label="Edit ${title}">${icon('pencil')}</button>`}
+        ${items.length ? `<button data-fold class="icon" aria-controls="${detail}" aria-expanded="${!folded}" aria-label="${folded ? 'Expand' : 'Collapse'} ${title}" title="${folded ? 'Expand' : 'Collapse'} services">${icon('chevron-down')}</button>` :
+        !total && group.records.length ? `<button data-edit data-id="${key}" class="icon" title="Edit email" aria-label="Edit ${title}">${icon('pencil')}</button>` : ''}
       </div>
     </div>
-    ${total ? `<div id="${detail}" class="email-detail">
-      ${folded ? `<div class="compact-services">${items.map(({record:r,meta,label}) => `<button data-id="${r.id}" data-grab aria-controls="action-dock" aria-expanded="false" title="Drag or tap for quick actions">${logo(r.service)}<span>${escapeHTML(r.service)}${r.plan ? ' · ' + escapeHTML(r.plan) : ''}</span><small class="${meta.access ? 'live' : ''}">${label}</small></button>`).join('')}</div>` :
+    ${reports.length ? `<div class="reports">${reports.map(r=>`<button data-suspension="${r.id}" aria-haspopup="dialog">
+      ${icon('ban')}<span>Suspended on ${escapeHTML(r.service)}</span>
+      <small>Reported ${dateText(r.reported)}</small>${icon('chevron-right')}</button>`).join('')}</div>` : ''}
+    ${items.length ? `<div id="${detail}" class="email-detail">
+      ${folded ? `<div class="compact-services">${items.map(({record:r,meta,label,suspended}) => `<button data-id="${r.id}" data-grab aria-controls="action-dock" aria-expanded="false" title="Drag or tap for quick actions">${logo(r.service)}<span>${escapeHTML(r.service)}${r.plan ? ' · ' + escapeHTML(r.plan) : ''}</span><small class="${suspended ? 'login-warning' : meta.access ? 'live' : ''}">${suspended ? label + ' · Suspended' : label}</small></button>`).join('')}</div>` :
         `<table aria-label="Services for ${title}"><tbody>${items.map(serviceRow).join('')}</tbody></table>`}
     </div>` : ''}
   </article>`;
 }
 
-function results() {
+function results(byEmail) {
   const query = $('search').value.trim().toLowerCase();
   const service = Catalog.serviceKey(view.service);
   const matches = view.records.map(record => {
     const meta = Ledger.describe(record,view.day);
     const closed = record.ended || (record.until && record.until < view.day);
-    return {record,meta,label:closed ? 'Ended' : meta.state,
+    const group = byEmail.get(Ledger.accountKey(record.account));
+    const suspended = Boolean(Ledger.suspension(group.suspensions,record));
+    return {record,meta,suspended,label:closed ? 'Ended' : meta.state,
       end:Ledger.lastEnd(record,view.day,view.from,view.to)};
-  }).filter(({record, meta, end}) => {
+  }).filter(({record, meta, end, suspended}) => {
     if (service && Catalog.serviceKey(record.service) !== service) return false;
     if ((view.from || view.to) && !end) return false;
     const terms = [record.service, record.plan, view.private ? '' : record.account].join(' ').toLowerCase();
@@ -160,7 +168,8 @@ function results() {
       case 'all': return true;
       case 'active': return meta.access;
       case 'ended': return meta.state === 'Canceled' && Boolean(end);
-      case 'inactive': return Boolean(record.service) && !meta.access;
+      case 'inactive': return Boolean(record.service) && record.status !== 'suspended' && !meta.access;
+      case 'suspended': return suspended;
       case 'claimed': return record.claimed || record.previous?.some(period => period.claimed);
       case 'week': return meta.next && distance(view.day, meta.next) <= 7;
       case 'open': return meta.pending.length;
@@ -176,7 +185,7 @@ function results() {
       case 'end': return end;
       case 'deadline': return meta.pending[0] || meta.deadline;
       case 'next': return meta.next;
-      case 'price': return record.price === null ? null : record.price * cycles[record.cycle].perYear;
+      case 'price': return record.price == null ? null : record.price * cycles[record.cycle].perYear;
     }
   };
   return matches.sort((a,b) => {
@@ -197,12 +206,12 @@ function emailResults() {
   $('inactive-emails').textContent = groups.length - active;
   const byEmail = new Map(groups.map((g,index) => [g.key, {...g,index,items:[]}]));
   const visible = new Set();
-  for (const item of results()) {
+  for (const item of results(byEmail)) {
     const group = byEmail.get(Ledger.accountKey(item.record.account));
     if (view.scope === 'active' && !group.active || view.scope === 'inactive' && group.active) continue;
     if (item.end && (!group.end || item.end > group.end)) group.end = item.end;
-    if (item.record.service) group.items.push(item);
-    else if (group.total) continue;
+    if (!item.record.service && group.total) continue;
+    if (item.record.service && item.record.status !== 'suspended') group.items.push(item);
     visible.add(group);
   }
   const value = g => ({email:g.key, first:g.first, latest:g.latest, count:g.active, end:g.end})[view.order];
@@ -231,8 +240,8 @@ function updateList(animate = false) {
   const list = emailResults();
   const count = list.length;
   for (const button of $('scopes').children) button.setAttribute('aria-pressed',button.dataset.scope === view.scope);
-  const allFolded = list.every(g => !g.total || view.folded.has(g.key));
-  $('fold-all').hidden = $('gesture-help').hidden = !list.some(g => g.total);
+  const allFolded = list.every(g => !g.items.length || view.folded.has(g.key));
+  $('fold-all').hidden = $('gesture-help').hidden = !list.some(g => g.items.length);
   $('gesture-help').lastChild.textContent = allFolded ?
     'Drag or tap a service for quick actions' : 'Drag or tap a handle for quick actions';
   $('fold-all').innerHTML = allFolded ? icon('chevrons-down')+'Expand all' : icon('chevrons-up')+'Collapse all';
@@ -268,7 +277,8 @@ function updateList(animate = false) {
     const item = focusedId && $('rows').querySelector(`[data-id="${focusedId}"]`);
     const selector = ['options','grab','edit','history','fold','add-service'].find(k => focused.hasAttribute('data-'+k));
     const replacement = focusedId ? item : panel;
-    const target = replacement?.matches('button') ? replacement : replacement?.querySelector('[data-'+selector+']');
+    const target = focused.dataset.suspension ? panel?.querySelector(`[data-suspension="${focused.dataset.suspension}"]`) :
+      replacement?.matches('button') ? replacement : replacement?.querySelector('[data-'+selector+']');
     const handles = $('rows').querySelectorAll('[data-grab]');
     const neighbor = handles[Math.min(serviceIndex,handles.length-1)];
     const control = target || neighbor || panel?.querySelector('[data-fold]') || $('scopes').querySelector('[aria-pressed=true]');
@@ -331,6 +341,7 @@ function render(animate = false) {
   updateSummary();
   if (calendar) updateCalendar();
   else updateList(animate);
+  if ($('editor').open) refreshSuspension();
   refreshFinder();
 }
 
@@ -345,6 +356,16 @@ function showRecords(records, animate = false) {
   $('dashboard').hidden = false;
   $('page-error').textContent = '';
   render(animate);
+  const menu = $('suspension');
+  if (menu && $('panel').open) {
+    const record = view.records.find(r=>r.id === menu.dataset.record);
+    if (!record) $('panel').close();
+    else if ((Ledger.suspension(view.records,record)?.id || '') !== menu.dataset.report) {
+      const focused = document.activeElement;
+      actionsFor(record);
+      if (!$('confirm').open) ($(focused.id) || $('suspension')).focus();
+    }
+  }
 }
 
 function load() {
@@ -446,7 +467,7 @@ $('scopes').onclick = event => {
   updateList(true);
 };
 $('fold-all').onclick = () => {
-  const list = emailResults().filter(g => g.total);
+  const list = emailResults().filter(g => g.items.length);
   const expand = list.every(g => view.folded.has(g.key));
   list.forEach(g => expand ? view.folded.delete(g.key) : view.folded.add(g.key));
   updateList(true);
@@ -534,14 +555,21 @@ function ask(title, details, accept, cancel, action) {
   $('confirm-error').textContent = '';
   $('accept').onclick = async () => {
     if ($('accept').disabled) return;
-    $('accept').disabled = true;
+    $('keep').disabled = $('accept').disabled = true;
+    $('accept').style.minWidth = $('accept').offsetWidth + 'px';
+    $('accept').textContent = 'Saving…';
+    $('confirm-error').textContent = '';
     try {
-      await action();
+      const focus = await action();
       $('confirm').close();
+      focus?.focus({preventScroll:true});
+      focus?.scrollIntoView({block:'nearest'});
     } catch (error) {
       $('confirm-error').textContent = error.message;
     } finally {
-      $('accept').disabled = false;
+      $('keep').disabled = $('accept').disabled = false;
+      $('accept').textContent = accept;
+      $('accept').style.minWidth = '';
     }
   };
   $('confirm').showModal();
@@ -550,6 +578,7 @@ function ask(title, details, accept, cancel, action) {
 const presets = Catalog.services.map(s => s.name);
 const form = $('edit-form');
 let editing = null;
+let saving = false;
 let restartFrom = null;
 let recommendation;
 let manualPrice;
@@ -662,21 +691,50 @@ function toggleField(name, visible) {
   $(name).querySelector('input').disabled = !visible;
 }
 
+function refreshSuspension() {
+  const box = $('suspension-warning');
+  const status = $('status').value;
+  const login = {account:$('account').value,service:serviceName()};
+  const report = !$('email-only').checked && Ledger.suspension(view.records,login);
+  const reporting = !$('email-only').checked && status === 'suspended';
+  const blocked = report && Ledger.startsAccess(editing,{
+    ...login, status, start:['active','canceled'].includes(status) ? $('start').value : null,
+    until:status === 'canceled' ? $('until').value : null
+  },view.day);
+  $('save').disabled = saving || Boolean(report && (reporting || blocked));
+  if (!report && !box.hidden && !reporting) $('edit-error').textContent = '';
+  box.hidden = !report && !reporting;
+  $('clear-login').hidden = !report || reporting;
+  $('clear-login').onclick = report ? () => confirmSuspension(report,report) : null;
+  const message = report ? `Suspended on ${report.service}` : 'Mark this login suspended';
+  const help = blocked ? 'Use another email. Only clear this warning after access returns.' :
+    reporting && report ? 'This login is already marked suspended.' :
+    report ? 'Avoid new purchases. Existing charges may continue.' :
+    'Find email will skip this login for the selected service. Billing stays unchanged.';
+  const text = box.querySelector('span');
+  const content = box.hidden ? '' : `<strong>${escapeHTML(message)}</strong>${help}`;
+  if (text.innerHTML !== content) text.innerHTML = content;
+}
+
 function refreshEditor() {
   const only = $('email-only').checked;
   const status = only ? 'inactive' : $('status').value;
-  const inactive = status === 'inactive';
+  const reporting = status === 'suspended';
+  const inactive = status === 'inactive' || reporting;
   const active = status === 'active';
   const ended = status === 'ended';
   const canceled = status === 'canceled';
   $('editor-heading').textContent = !editing && ended ? 'Add past subscription' : form.dataset.heading;
   $('service-choice').disabled = $('service-choice').hidden = only;
-  $('plan-fields').hidden = $('more-fields').hidden = only;
-  $('save').textContent = editing ? 'Save changes' : only ? 'Save email' : ended ? 'Save past subscription' : 'Add subscription';
+  $('plan-fields').hidden = only;
+  $('more-fields').hidden = only || reporting;
+  $('plan-field').hidden = $('plan').disabled = reporting;
+  refreshSuspension();
+  $('save').textContent = editing ? 'Save changes' : only ? 'Save email' : reporting ? 'Mark suspended' : ended ? 'Save past subscription' : 'Add subscription';
   const start = $('start').value;
   const mode = $('withdrawal').value;
   toggleField('other-field', !$('services').value);
-  toggleField('custom-plan-field', $('plan').value === '__custom__');
+  toggleField('custom-plan-field', !reporting && $('plan').value === '__custom__');
   $('via-field').hidden = $('via').disabled = inactive;
   $('billing').hidden = $('billing').disabled = inactive;
   $('estimate').hidden = mode !== '14d';
@@ -767,12 +825,14 @@ function openEditor(source, mode) {
   statusBeforeFree = $('status').value === 'inactive' && Catalog.plan(preset,tier)?.free ? 'active' : null;
   const inactiveOption = $('status').querySelector('[value="inactive"]');
   inactiveOption.disabled = inactiveOption.hidden = Boolean(editing && editing.status !== 'inactive');
+  const reportOption = $('status').querySelector('[value="suspended"]');
+  reportOption.disabled = reportOption.hidden = Boolean(editing);
   automaticStart = another || !record?.start;
   $('start').value = past ? '' : automaticStart ? view.day : record.start;
   $('cycle').value = template?.cycle || 'monthly';
   manualPrice = record?.price != null;
   $('price').value = manualPrice ? String(record.price / 100) : '';
-  $('currency').value = template?.currency || (!view.demo && view.records[0]?.currency) || 'USD';
+  $('currency').value = template?.currency || (!view.demo && view.records.find(r=>r.currency)?.currency) || 'USD';
   const withdrawal = another || record?.status === 'inactive' ? '14d' : record?.withdrawal || '14d';
   $('withdrawal').value = ['14d','off'].includes(withdrawal) ? withdrawal : 'custom';
   $('custom').value = $('withdrawal').value === 'custom' ? withdrawal : '';
@@ -802,14 +862,14 @@ function hasDraft() {
 }
 
 window.addEventListener('beforeunload', event => {
-  if (importing || quick.busy || hasDraft() || $('save').disabled || $('accept').disabled) {
+  if (importing || quick.busy || hasDraft() || saving || $('accept').disabled) {
     event.preventDefault();
     event.returnValue = true;
   }
 });
 
 function requestClose(dialog) {
-  if (importing || $('save').disabled || $('accept').disabled) return;
+  if (importing || saving || $('accept').disabled) return;
   if (dialog === $('editor') && hasDraft()) {
     ask('Discard changes?', 'Your changes to this account have not been saved.', 'Discard changes', 'Keep editing', () => {
       $('editor').close();
@@ -867,7 +927,7 @@ form.addEventListener('input', event => {
   }
   if (field === 'service') planChoices(planName());
   const productChanged = ['plan','custom-plan','services','service'].includes(field);
-  if (productChanged && (!editing || editing.status === 'inactive')) {
+  if (productChanged && $('status').value !== 'suspended' && (!editing || editing.status === 'inactive')) {
     if (Catalog.plan(serviceName(),planName())?.free) {
       statusBeforeFree ??= $('status').value;
       $('status').value = 'inactive';
@@ -903,7 +963,7 @@ function readDraft() {
   const only = $('email-only').checked;
   const selection = only ? 'inactive' : $('status').value;
   const status = selection === 'ended' ? 'canceled' : selection;
-  const inactive = status === 'inactive';
+  const inactive = status === 'inactive' || status === 'suspended';
   const service = only ? '' : serviceName();
   const plan = only ? '' : planName();
   if (!only && !plan && $('plan').value === '__custom__') $('custom-plan').setCustomValidity('Enter a plan name.');
@@ -916,6 +976,7 @@ function readDraft() {
     catch (error) { $('price').setCustomValidity(error.message); }
   }
   if (!form.reportValidity()) return null;
+  if (status === 'suspended') return suspensionReport({account,service});
   const updated = {
     id: editing?.id || newRecordId(), service, account, plan, status,
     start: inactive ? null : $('start').value, cycle: $('cycle').value, price, currency: $('currency').value,
@@ -951,7 +1012,7 @@ form.onsubmit = async event => {
   if ($('save').disabled) return;
   const updated = readDraft();
   if (!updated) return;
-  $('save').disabled = true;
+  saving = $('save').disabled = true;
   const label = $('save').textContent;
   if (StorageBook.shared) {
     form.inert = true;
@@ -960,6 +1021,7 @@ form.onsubmit = async event => {
   }
   try {
     const records = await StorageBook.write(current => {
+      const next = Ledger.change(current,editing,updated,view.day);
       if (recommendation && Ledger.currentOrScheduled(updated,view.day) &&
           Ledger.accountKey(recommendation.account) === Ledger.accountKey(updated.account) &&
           Catalog.serviceKey(recommendation.service) === Catalog.serviceKey(updated.service)) {
@@ -968,14 +1030,15 @@ form.onsubmit = async event => {
           throw new Error('This account changed. Reopen Find email to check its latest subscription.');
         }
       }
-      return Ledger.change(current, editing, updated);
+      return next;
     });
     $('editor').close();
     view.folded.delete(Ledger.accountKey(updated.account));
     if (!editing) clearFilters();
     showRecords(records);
-    const target = $('rows').querySelector(`[data-id="${updated.id}"] .service,button[data-edit][data-id="${updated.id}"]`);
-    const message = editing ? 'Changes saved' : updated.service ? 'Subscription added' : 'Email added';
+    const target = $('rows').querySelector(`[data-id="${updated.id}"] .service,button[data-edit][data-id="${updated.id}"],[data-suspension="${updated.id}"]`);
+    const message = editing ? 'Changes saved' : updated.status === 'suspended' ? 'Login marked suspended' :
+      updated.service ? 'Subscription added' : 'Email added';
     if (!target || location.hash === '#calendar') notify(message);
     else {
       target.focus({preventScroll:true});
@@ -988,7 +1051,8 @@ form.onsubmit = async event => {
     $('edit-error').textContent = error.message;
     $('edit-error').scrollIntoView({block:'nearest'});
   } finally {
-    $('save').disabled = false;
+    saving = $('save').disabled = false;
+    if ($('editor').open) refreshSuspension();
     form.inert = false;
     $('save').textContent = label;
     $('save').style.minWidth = '';
@@ -1023,20 +1087,61 @@ function showHistory(source) {
   $('history-add').onclick = () => edit({account:source.account,service:source.service},'past');
 }
 
+function suspensionReport({account,service}) {
+  return {id:newRecordId(), account, service:Catalog.find(service)?.name || service, status:'suspended', reported:view.day};
+}
+
+function confirmSuspension(login, report) {
+  const name = view.private ? 'this email' : login.account;
+  const service = Catalog.find(login.service)?.name || login.service;
+  const title = report ? 'Clear suspension?' : 'Mark login suspended?';
+  const details = report ?
+    `Reported ${dateText(report.reported)}. Only clear this warning if ${name} can use ${service} again. Daymark will consider it for new subscriptions.` :
+    `Daymark will skip ${name} in Find email for ${service} and block new starts on this login. Existing charges and history stay unchanged.`;
+  const flag = report || suspensionReport(login);
+  ask(title,details,report ? 'Clear suspension' : 'Mark suspended','Cancel',async () => {
+    const records = await StorageBook.write(current => {
+      if (!report) return Ledger.change(current,null,flag);
+      const remaining = Ledger.change(current,report,null);
+      if (remaining.some(r=>Ledger.accountKey(r.account) === Ledger.accountKey(report.account))) return remaining;
+      return Ledger.change(remaining,null,{id:newRecordId(),account:report.account,service:'',status:'inactive',
+        plan:'',price:null,cycle:'monthly',currency:'USD',start:null,withdrawal:'off',until:null,renewal:null,notes:''});
+    });
+    $('panel').close();
+    showRecords(records,true);
+    if ($('editor').open) return $('status');
+    notify(report ? 'Suspension cleared' : 'Login marked suspended');
+    const owner = records.find(r=>Ledger.accountKey(r.account) === Ledger.accountKey(login.account) && r.status !== 'suspended');
+    return $('rows').querySelector(`[data-suspension="${flag.id}"],[data-id="${login.id}"] [data-options]`) ||
+      $('rows').querySelector(`[data-owner="${owner?.id}"] [data-add-service]`) || $('scopes').querySelector('[aria-pressed=true]');
+  });
+}
+
+function suspensionNotice(report) {
+  if (!report) return '';
+  return `<div class="suspension-note">${icon('ban')}<span><strong>Login suspended</strong>Don’t resubscribe with this email. Existing charges may continue.</span></div>`;
+}
+
 function actionsFor(record) {
+  const report = Ledger.suspension(view.records,record);
   showPanel('Subscription actions', `<div class="identity">${identity(record)}</div>
-    <div class="quick-buttons">${quick.buttons(record)}</div>
+    ${suspensionNotice(report)}
+    <div class="quick-buttons">${quick.buttons(record,report)}</div>
     <div class="menu-list">
       <button id="manage">${icon('pencil')}${view.demo ? 'Use as a template' : 'Edit subscription'}</button>
       <button id="past-period">${icon('history')}Add past subscription</button>
       <button id="another">${icon('copy')}Add another account</button>
+      ${view.demo ? '' : `<button id="suspension" data-record="${record.id}" data-report="${report?.id || ''}">${report ? icon('rotate-ccw') + 'Clear suspension' : icon('ban') + 'Mark suspended'}</button>`}
       ${view.demo ? '' : `<button id="remove" class="danger">${icon('trash')}Delete subscription</button>`}
     </div>
     <p class="note">${view.demo ? 'Changes to samples last until reload.' : 'These actions update your records only. Contact the provider separately.'}</p>`);
   $('manage').onclick = () => edit(record);
   $('past-period').onclick = () => edit(record,'past');
   $('another').onclick = () => edit(record, 'another');
-  if (!view.demo) $('remove').onclick = () => removeRecord(record);
+  if (!view.demo) {
+    $('suspension').onclick = () => confirmSuspension(record,report);
+    $('remove').onclick = () => removeRecord(record);
+  }
   const demo = view.demo;
   $('panel').querySelector('.quick-buttons').onclick = event => {
     const button = event.target.closest('[data-quick]');
@@ -1062,6 +1167,10 @@ $('rows').onclick = event => {
   const ownerId = event.target.closest('[data-owner]')?.dataset.owner;
   const source = view.records.find(r => r.id === ownerId);
   if (!source) return;
+  if (button?.dataset.suspension) {
+    const report = view.records.find(r=>r.id === button.dataset.suspension);
+    return confirmSuspension(report,report);
+  }
   if (button?.hasAttribute('data-add-service')) return edit(source,'service');
   if (button?.hasAttribute('data-history')) return showHistory(source);
   if (button?.hasAttribute('data-fold')) {
@@ -1106,15 +1215,22 @@ function refreshFinder() {
   const service = $('find-service').value;
   const idleOnly = $('idle-only').checked;
   const choices = Ledger.recommend(view.records,service,view.day,idleOnly);
+  const excluded = Ledger.accounts(view.records,view.day).flatMap((group,index) =>
+    group.suspensions.some(r=>Catalog.serviceKey(r.service) === Catalog.serviceKey(service)) ?
+      [escapeHTML(accountTitle({...group,index}))] : []);
+  const warning = excluded.length ? `<div class="suspension-note">${icon('ban')}<span>
+    <strong>Suspended · excluded from suggestions</strong>${excluded.join('<br>')}</span></div>` : '';
   const focused = document.activeElement.dataset.candidate;
   const rule = 'Sorted by last end date. Active and scheduled plans for this service are excluded.';
   if (!choices.length) {
     const hasEnd = view.records.some(r=>Catalog.serviceKey(r.service) === Catalog.serviceKey(service) && Ledger.lastEnd(r,view.day));
-    const reason = !hasEnd ? 'No past end dates recorded for this service.' :
+    const reason = excluded.length ? 'Try another service or choose a different email.' :
+      !hasEnd ? 'No past end dates recorded for this service.' :
       idleOnly ? 'No idle email qualifies. Try including emails with other active plans.' :
       'These emails still have access, a scheduled plan or an unknown last end date.';
     panel.innerHTML = `<div class="stack">
       <strong>No matching email</strong>
+      ${warning}
       <p class="note">${reason}</p>
       <div class="actions">
         <button id="find-past" class="button">Add past subscription</button>
@@ -1140,6 +1256,7 @@ function refreshFinder() {
         ${name(best)}${when(best)}
       </div>
       <button id="use-email" class="button primary" data-candidate="${best.record.id}">Use email${icon('arrow-right')}</button>
+      ${warning}
       <p class="note">${rule}</p>
       ${others.length ? `<div class="alternatives">${others.map(option).join('')}</div>` : ''}
     </div>`;
@@ -1242,7 +1359,7 @@ function settings() {
     <div class="data-section stack">
       <p><strong>${StorageBook.shared ? 'Shared on your Mac mini' : 'Local storage'}</strong></p>
       <p class="note">${StorageBook.shared ? 'Your devices use the same list. To bring over records from the original page, export a backup there and import it here.' : 'Daymark saves accounts in this browser. Export a backup before clearing site data, moving the page or switching browsers.'}</p>
-      <p class="note">The backup contains account names, prices and notes in plain text. Keep it private.</p>
+      <p class="note">The backup contains account names, prices, suspensions and notes in plain text. Keep it private.</p>
       <div class="cluster">
         <button class="button" id="export" ${hasData ? '' : 'disabled'}>${icon('download')}Export backup</button>
         <button class="button" id="import">${icon('upload')}Import backup</button>
@@ -1301,10 +1418,12 @@ async function selectBackup(event) {
     const combined = Ledger.merge(current,incoming);
     const additions = combined.slice(current.length);
     const count = additions.length;
+    const reports = additions.filter(r=>r.status === 'suspended').length;
     const emails = Ledger.accounts(combined,view.day).length - Ledger.accounts(current,view.day).length;
     $('file-result').textContent = emails + (emails === 1 ? ' new account. ' : ' new accounts. ') +
       count + (count === 1 ? ' new entry. ' : ' new entries. ') +
       (incoming.length - count) + ' already listed. Existing entries stay unchanged.';
+    if (reports) $('file-result').textContent += ` This will add ${reports} suspension ${reports === 1 ? 'warning' : 'warnings'}.`;
     $('merge').hidden = count === 0;
     $('merge').onclick = async () => {
       if (importing) return;

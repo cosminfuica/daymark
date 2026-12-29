@@ -168,7 +168,7 @@
               <select id="services" name="preset"></select>
             </span>
           </label>
-          <label class="field">Plan
+          <label class="field" id="plan-field">Plan
             <select id="plan" name="plan"></select>
           </label>
         </div>
@@ -186,11 +186,19 @@
             <option value="ended">Ended</option>
             <option value="canceled">Canceled</option>
             <option value="inactive">No subscription</option>
+            <option value="suspended">Suspended</option>
           </select>
         </label>
         <label class="field" id="via-field">Purchased via
           <select id="via" name="via"></select>
         </label>
+      </div>
+      <div id="suspension-warning" class="suspension-note" hidden>
+        <i data-icon="ban"></i>
+        <div>
+          <span role="status"></span>
+          <button type="button" id="clear-login" aria-haspopup="dialog" hidden>Clear suspension</button>
+        </div>
       </div>
       <fieldset id="billing" class="stack">
         <div class="columns" id="date-fields">

@@ -16,8 +16,8 @@ function setupQuickActions() {
   let busy = false;
   let suppressClick = false;
 
-  function buttons(record) {
-    const options = Ledger.actions(record,view.day);
+  function buttons(record, report) {
+    const options = Ledger.actions(record,view.day).filter(action=>!report || !['start','resume'].includes(action));
     const overlap = options.some(action => action.includes('-'));
     return options.map(action => {
       const [kind,index] = action.split('-');
@@ -56,11 +56,13 @@ function setupQuickActions() {
     try {
       if (view.demo !== demo) throw new Error('The list changed. Select the service again.');
       const after = action ? Ledger.apply(before,action,view.day) : lastChange.before;
+      const undoReportId = action ? undefined : lastChange.reportId;
+      const reportId = Ledger.suspension(view.records,before)?.id;
       if (demo) {
-        view.records = Ledger.change(view.records,before,after);
+        view.records = Ledger.change(view.records,before,after,view.day);
         render(true);
       } else {
-        const records = await StorageBook.write(current => Ledger.change(current,before,after));
+        const records = await StorageBook.write(current => Ledger.change(current,before,after,view.day,undoReportId));
         showRecords(records,true);
       }
       if (!action) {
@@ -74,7 +76,7 @@ function setupQuickActions() {
         }
         return;
       }
-      lastChange = {before, after, demo};
+      lastChange = {before, after, demo, reportId};
       const account = view.private ? '' : `<small>${escapeHTML(before.account)}</small>`;
       const [kind,index] = action.split('-');
       const period = index === undefined ? '' : ' for ' + dateText(before.previous[index].start,true);
@@ -110,13 +112,16 @@ function setupQuickActions() {
     $('notice').hidden = true;
     selected = {record, source, demo:view.demo, scroll:window.scrollY};
     source.setAttribute('aria-expanded','true');
+    const report = Ledger.suspension(view.records,record);
+    const actions = buttons(record,report);
     dock.innerHTML = `<div class="title-row">
         <div class="identity">${identity(record)}</div>
         <button id="close-quick" class="icon" aria-label="Close quick actions" title="Close quick actions">${icon('x')}</button>
       </div>
-      <div class="quick-buttons">${buttons(record)}</div>
-      <p class="note">${dragging ? 'Drop on an action. Release elsewhere to cancel.' :
-        'Choose an action to update Daymark only.'}</p>`;
+      ${suspensionNotice(report)}
+      <div class="quick-buttons">${actions}</div>
+      ${actions ? `<p class="note">${dragging ? 'Drop on an action. Release elsewhere to cancel.' :
+        'Choose an action to update Daymark only.'}</p>` : ''}`;
     dock.classList.toggle('dropping',dragging);
     dock.hidden = false;
     const rect = source.getBoundingClientRect();
@@ -131,7 +136,7 @@ function setupQuickActions() {
     }
     dock.style.top = Math.max(8, y) + 'px';
     dock.style.left = Math.max(8, x) + 'px';
-    if (!dragging) dock.querySelector('[data-quick]').focus({preventScroll:true});
+    if (!dragging) (dock.querySelector('[data-quick]') || $('close-quick')).focus({preventScroll:true});
   }
 
   function open(record, source) {

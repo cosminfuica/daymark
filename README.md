@@ -82,7 +82,18 @@ Use **Add service** or **+** on an email to reuse that address. The form suggest
 
 Suppose one address last ended in October. Another ended in March and again in December. Daymark suggests the October address. The December return is the second address’s most recent end.
 
-Current access, scheduled subscriptions and an unknown latest end date exclude an email for that service. **Access until** includes the selected day. **End now** makes the account available immediately. Emails without a known end date stay out of the ranking. The recommendation uses your saved records, so record any changes you made with the provider.
+Current access, scheduled subscriptions, a reported suspension and an unknown latest end date exclude an email for that service. **Access until** includes the selected day. **End now** makes an otherwise eligible login available immediately. Emails without a known end date stay out of the ranking. The recommendation uses your saved records, so record any changes you made with the provider.
+
+## Flag a suspended login
+
+- On a saved service, choose **… → Mark suspended** and confirm the email and service. If you have no subscription to record, choose **Add account** or **Add service**, select the service and set **Status → Suspended**.
+- The email keeps a warning even when collapsed or after you delete the last plan. **Filter → Show → Suspended logins** finds all reports. **Find email** lists affected logins separately and skips them when choosing an address.
+- Daymark warns you in the editor and blocks new starts, scheduled subscriptions and resumed renewals for that login. You can still add ended periods, update existing billing, stop renewal, end a plan or record a withdrawal claim.
+- Once you can use the service again, select the warning and confirm **Clear suspension**. You can also clear it in the editor without losing the draft. Clearing a report never starts a plan.
+
+A report covers all plans and purchase channels for that email and service. For example, **Claude** and **Claude Code** match. Separate service entries such as **Codex** and **ChatGPT** each need their own report. Other emails stay available.
+
+Daymark only knows about suspensions you report. It cannot stop a purchase on a provider’s site or cancel an existing charge. An active plan still counts toward spend until you record a billing change. Reports sync on the shared list and travel with backups. After upgrading, refresh any open tabs before you add the first report.
 
 ## Filter by end date
 
@@ -135,7 +146,7 @@ The eye button masks email addresses and prices on the overview and calendar unt
 
 The shared list lives in `~/Library/Application Support/Daymark/book.sqlite` on the mini. Keep that folder private. Stopping Daymark and clearing browser data leave the shared database intact. The original file stores a separate list in its browser profile. Moving the file or clearing site data can make that list unavailable.
 
-Keep a separate backup. Open **Settings and backups** and select **Export backup**. The JSON file contains emails, prices, subscription history and notes in plain text. Keep it private.
+Keep a separate backup. Open **Settings and backups** and select **Export backup**. The JSON file contains emails, prices, suspension reports, subscription history and notes in plain text. Keep it private. When importing an older backup, check the number of warnings in the preview. It may include a suspension you have since cleared.
 
 ## Run the checks
 

@@ -319,3 +319,63 @@ test('a shared recommendation refreshes and refuses a stale draft when another d
   assert.equal(await a.locator('#account').inputValue(),'');
   assert.equal(await a.locator('#status').inputValue(),'active');
 });
+
+test('suspensions sync into open editors, menus and rankings, including a write already in flight',async t=>{
+  const {visit,stop,restart} = await fixture(t);
+  const a = await visit(), b = await visit(390);
+  await a.locator('#add-past').click();
+  await a.locator('#account').fill('blocked@example.com');
+  await a.locator('#start').fill('2025-01-03');
+  await a.locator('#ended').fill('2025-03-05');
+  await save(a);
+  await b.locator('[data-options]').waitFor();
+  const report = async ()=>{
+    await b.locator('[data-options]').click();
+    await b.locator('#suspension').click();
+    await b.locator('#accept').click();
+    await b.locator('[data-suspension]').waitFor();
+  };
+  const clear = async ()=>{
+    await b.locator('[data-suspension]').click();
+    await b.locator('#accept').click();
+    await b.locator('[data-suspension]').waitFor({state:'detached'});
+  };
+  await a.locator('#find-email').click();
+  await a.locator('#use-email').click();
+  await a.locator('#plan').selectOption('Plus');
+  let release, reached;
+  const gate = new Promise(resolve=>{release=resolve});
+  const pending = new Promise(resolve=>{reached=resolve});
+  await a.route('**/api/book',async route=>{
+    if (route.request().method()==='PUT') { reached(); await gate; }
+    await route.continue();
+  });
+  await a.locator('#save').click();
+  await pending;
+  try { await report(); } finally { release(); }
+  await a.locator('#edit-error').filter({hasText:'suspended'}).waitFor();
+  await a.locator('#suspension-warning').waitFor();
+  assert.ok(await a.locator('#save').isDisabled());
+  assert.equal(await a.locator('#plan').inputValue(),'Plus');
+  assert.equal(await a.locator('#active-count').innerText(),'0');
+  await clear();
+  await a.locator('#save:enabled').waitFor();
+  assert.equal(await a.locator('#edit-error').innerText(),'');
+  await a.keyboard.press('Escape');
+  await a.locator('#accept').click();
+  await a.locator('[data-options]').click();
+  await a.locator('#panel [data-quick=start]').waitFor();
+  await report();
+  await a.locator('#panel .suspension-note').waitFor();
+  assert.equal(await a.locator('#panel [data-quick=start]').count(),0);
+  await a.keyboard.press('Escape');
+  await stop();
+  await restart();
+  await a.reload();
+  await a.locator('#find-email').click();
+  await a.locator('#recommendations .suspension-note').waitFor();
+  assert.equal(await a.locator('#use-email').count(),0);
+  await clear();
+  await a.locator('#use-email').waitFor();
+  assert.equal(await a.locator('.candidate-email').innerText(),'blocked@example.com');
+});

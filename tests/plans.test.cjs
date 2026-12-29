@@ -101,3 +101,64 @@ test('end range includes historical end dates, excludes open access and ignores 
   assert.equal(L.lastEnd({...base,status:'canceled',until:day},day),null);
   assert.equal(L.lastEnd(base,day),null);
 });
+
+const suspended = {id:'flag',account:' WORK@example.com ',service:'Claude-Code',status:'suspended',reported:day};
+const old = past('old',base.account,'2022-01-03','2022-03-01');
+
+test('a report covers one login across service aliases, plans and stores, including after plan deletion',()=>{
+  const next = {...old,id:'next',account:'work+lab@example.com',ended:'2023-02-01'};
+  const other = {...old,id:'other',service:'Codex'};
+  const rows = roundTrip(L.change([old,next,other],null,suspended,day));
+  const names = service=>L.recommend(rows,service,day).map(c=>c.email);
+  assert.deepEqual(names('Claude'),[next.account]);
+  assert.deepEqual(names('Codex'),[old.account]);
+  assert.deepEqual(L.recommend(rows,'Claude Code',day,true).map(c=>c.email),[next.account]);
+  const remaining = L.change(rows,old,null,day);
+  assert.throws(()=>L.change(remaining,null,{...base,via:'web',plan:'Max'},day),/suspended/i);
+  assert.equal(L.change(remaining,null,{...base,service:'Cursor'},day)[0].service,'Cursor');
+  assert.equal(L.change(remaining,null,{...base,account:next.account},day)[0].account,next.account);
+  const restored = L.change(rows,suspended,null,day);
+  assert.equal(L.recommend(restored,'Claude Code',day)[0].email,old.account);
+  assert.deepEqual(restored,[old,next,other]);
+});
+
+test('suspension leaves charges, reminders, claims and past entries intact and blocks restarts on stale snapshots',()=>{
+  const rows = L.change([base],null,suspended,day);
+  assert.deepEqual(L.summarize(rows,day),L.summarize([base],day));
+  assert.deepEqual(L.events(rows,'2026-03'),L.events([base],'2026-03'));
+  assert.deepEqual(L.timeline(rows),L.timeline([base]));
+  assert.equal(L.accounts(rows,day)[0].total,1);
+  assert.equal(L.accounts([suspended],day)[0].total,0);
+  assert.deepEqual(L.actions(suspended,day),[]);
+  assert.deepEqual(L.change(rows,base,{...base,price:1500},day)[0].price,1500);
+  assert.equal(L.change(rows,base,L.apply(base,'claim',day),day)[0].claimed,day);
+  assert.equal(L.change(rows,null,old,day)[0].ended,old.ended);
+  const stopped = L.apply(base,'stop',day);
+  const frozen = L.change(rows,base,stopped,day);
+  assert.throws(()=>L.change(frozen,stopped,L.apply(stopped,'resume',day),day),/suspended/i);
+  assert.deepEqual(L.change(frozen,stopped,base,day,suspended.id),rows);
+  assert.throws(()=>L.change(frozen,stopped,base,day,'stale-report'),/suspended/i);
+  const ended = L.apply(base,'end',day);
+  const closed = L.change(rows,base,ended,day);
+  assert.throws(()=>L.change(closed,ended,L.apply(ended,'start',day),day),/suspended/i);
+  for (const draft of [base,{...base,start:'2026-04-01'},{...old,ended:null,until:day}]) {
+    assert.throws(()=>L.change([suspended],null,draft,day),/suspended/i);
+  }
+  const moving = {...base,service:'Kimi'};
+  assert.throws(()=>L.change([moving,suspended],moving,base,day),/suspended/i);
+});
+
+test('suspensions round-trip, deduplicate on import and cannot be cleared with a stale report',()=>{
+  const newer = {...suspended,id:'replacement',service:'Claude',account:base.account,reported:'2026-03-27'};
+  const rows = roundTrip([base,newer]);
+  assert.deepEqual(L.merge(rows,[suspended]),rows);
+  assert.deepEqual(L.merge([base],[suspended]),[base,suspended]);
+  assert.throws(()=>L.change(rows,suspended,null,day),/changed/);
+  assert.throws(()=>L.change(rows,null,suspended,day),/already.*suspended/i);
+  assert.throws(()=>roundTrip([newer,suspended]),/duplicate/i);
+  for (const bad of [{reported:'2026-02-30'},{id:'bad id'},{service:''},{account:' '},{price:2000},{start:day}]) {
+    assert.throws(()=>roundTrip([{...suspended,...bad}]));
+  }
+  const custom = {...suspended,service:'My Service'};
+  assert.throws(()=>L.change([custom],null,{...base,service:' my service '},day),/suspended/i);
+});
