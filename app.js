@@ -5,23 +5,17 @@ const { today, shift, distance, addMonths, cycles } = Ledger;
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const longDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const motionOff = matchMedia('(prefers-reduced-motion: reduce)');
-const logos = new Map([
-  ['codex', 'codex-color'], ['openai codex', 'codex-color'], ['chatgpt', 'openai'], ['openai', 'openai'],
-  ['claude', 'claude-color'], ['claude code', 'claude-color'], ['antigravity', 'antigravity-color'],
-  ['google antigravity', 'antigravity-color'], ['cursor', 'cursor'], ['perplexity', 'perplexity-color'],
-  ['gemini', 'gemini-color'], ['github copilot', 'githubcopilot']
-]);
 const filters = {
-  all: 'All services', active: 'Active plans', open: 'Open withdrawal windows',
-  week: 'Renews within 7 days', ending: 'Ending', canceled: 'Ended or canceled', inactive: 'Inactive services', scheduled: 'Scheduled', claimed: 'Withdrawal claimed'
+  all: 'All statuses', active: 'Active plans', open: 'Open withdrawal windows',
+  week: 'Renews within 7 days', ending: 'Ending', ended: 'Ended', canceled: 'Ended or canceled', inactive: 'Inactive services', scheduled: 'Scheduled', claimed: 'Withdrawal claimed'
 };
 const orders = {
   added: 'Recently added', priority: 'Open windows first', email: 'Email', first:'First subscription', latest:'Latest subscription',
   count:'Active service count', service: 'Service', status: 'Status', start: 'Subscribed',
-  deadline: 'Withdrawal date', next: 'Next renewal', price: 'Monthly cost'
+  end: 'End date', deadline: 'Withdrawal date', next: 'Next renewal', price: 'Monthly cost'
 };
 const view = { day: today(), demo: false, records: [], scope: 'all', folded: new Set(), filter: 'all', order: 'added', direction: 1,
-  month: today().slice(0, 7), selectedDay: '', private: false };
+  service:'', from:'', to:'', month: today().slice(0, 7), selectedDay: '', private: false };
 const quick = setupQuickActions();
 
 function escapeHTML(value) {
@@ -43,7 +37,7 @@ function money(amount, currency, full = false) {
 }
 
 function logo(service) {
-  const name = logos.get(service.toLowerCase().replace(/[-_ ]+/g, ' '));
+  const name = Catalog.find(service)?.logo;
   const content = name ? `<img src="assets/${name}.svg" alt="" width="28" height="28">` :
     escapeHTML(Array.from(service)[0]?.toUpperCase() || '?');
   return `<span class="logo ${name || 'unknown'}" aria-hidden="true">${content}</span>`;
@@ -79,11 +73,12 @@ function daysLeft(remaining) {
 function serviceRow({record:r, meta, label}) {
   const renewal = meta.next ? dateText(meta.next) :
     r.ended ? 'Ended ' + dateText(r.ended) :
-    r.until ? `${r.until >= view.day ? 'Ends' : 'Ended'} ${dateText(r.until, true)}` : 'None';
+    r.until ? `${r.until >= view.day ? 'Ends' : 'Ended'} ${dateText(r.until, r.until >= view.day)}` : 'None';
   const unit = r.price === null || view.private ? '' : ` <small>/&nbsp;${cycles[r.cycle].unit}</small>`;
   const price = r.status === 'inactive' ? '—' : money(r.price, r.currency);
   const name = escapeHTML(r.service) + (view.private ? '' : ' for ' + escapeHTML(r.account));
   const first = r.previous?.[0]?.start;
+  const description = [r.plan,Catalog.channels[r.via]].filter(Boolean).join(' · ');
   const earlier = meta.earlier.map(period => {
     const text = period.claimed ? 'Claimed ' + dateText(period.claimed,true) :
       daysLeft(distance(view.day,period.deadline)) + ' · ' + dateText(period.deadline,true);
@@ -93,7 +88,7 @@ function serviceRow({record:r, meta, label}) {
     <td class="provider"><div class="pair">
       <button class="grip icon" data-grab aria-controls="action-dock" aria-expanded="false" title="Drag or click for quick actions" aria-label="Quick actions for ${name}">${icon('grip-vertical')}</button>
       <button class="service" data-edit><span class="sr">Edit </span>${logo(r.service)}
-        <span><strong>${escapeHTML(r.service)}</strong>${r.plan ? `<small>${escapeHTML(r.plan)}</small>` : ''}</span>
+        <span><strong>${escapeHTML(r.service)}</strong>${description ? `<small>${escapeHTML(description)}</small>` : ''}</span>
         ${view.private ? '' : `<span class="sr"> for ${escapeHTML(r.account)}</span>`}
       </button></div></td>
     <td class="access"><span class="status ${meta.state.toLowerCase()}">${label}</span></td>
@@ -126,7 +121,8 @@ function emailPanel(group, n) {
       <div class="who">
         <span class="avatar shade-${group.index%5}" aria-hidden="true">${view.private ? icon('mail') : escapeHTML(initials)}</span>
         <div><h2 id="email-${key}">${title.replace('@','@<wbr>')}</h2>
-          <span class="service-count ${active ? 'has-access' : ''}">${count}</span></div>
+          <span class="service-count ${active ? 'has-access' : ''}">${count}</span>
+          ${group.end && (view.order === 'end' || view.from || view.to) ? `<small class="last-end">${view.from || view.to ? 'Latest match' : 'Last end'} · ${dateText(group.end)}</small>` : ''}</div>
       </div>
       <div class="email-stats">
         <div class="email-date"><small>First subscribed</small>${first ? dateText(first) : '—'}</div>
@@ -149,15 +145,21 @@ function emailPanel(group, n) {
 
 function results() {
   const query = $('search').value.trim().toLowerCase();
+  const service = Catalog.serviceKey(view.service);
   const matches = view.records.map(record => {
     const meta = Ledger.describe(record,view.day);
-    return {record,meta,label:record.ended ? 'Ended' : meta.state};
-  }).filter(({record, meta}) => {
+    const closed = record.ended || (record.until && record.until < view.day);
+    return {record,meta,label:closed ? 'Ended' : meta.state,
+      end:Ledger.lastEnd(record,view.day,view.from,view.to)};
+  }).filter(({record, meta, end}) => {
+    if (service && Catalog.serviceKey(record.service) !== service) return false;
+    if ((view.from || view.to) && !end) return false;
     const terms = [record.service, record.plan, view.private ? '' : record.account].join(' ').toLowerCase();
     if (!terms.includes(query)) return false;
     switch (view.filter) {
       case 'all': return true;
       case 'active': return meta.access;
+      case 'ended': return meta.state === 'Canceled' && Boolean(end);
       case 'inactive': return Boolean(record.service) && !meta.access;
       case 'claimed': return record.claimed || record.previous?.some(period => period.claimed);
       case 'week': return meta.next && distance(view.day, meta.next) <= 7;
@@ -165,12 +167,13 @@ function results() {
       default: return meta.state.toLowerCase() === view.filter;
     }
   });
-  const sortValue = ({record, meta, label}) => {
+  const sortValue = ({record, meta, label, end}) => {
     switch (view.order) {
       case 'priority': return meta.pending[0] || null;
       case 'service': return record.service.toLowerCase();
       case 'status': return label;
       case 'start': return record.start;
+      case 'end': return end;
       case 'deadline': return meta.pending[0] || meta.deadline;
       case 'next': return meta.next;
       case 'price': return record.price === null ? null : record.price * cycles[record.cycle].perYear;
@@ -197,13 +200,14 @@ function emailResults() {
   for (const item of results()) {
     const group = byEmail.get(Ledger.accountKey(item.record.account));
     if (view.scope === 'active' && !group.active || view.scope === 'inactive' && group.active) continue;
+    if (item.end && (!group.end || item.end > group.end)) group.end = item.end;
     if (item.record.service) group.items.push(item);
     else if (group.total) continue;
     visible.add(group);
   }
-  const value = g => ({email:g.key, first:g.first, latest:g.latest, count:g.active})[view.order];
+  const value = g => ({email:g.key, first:g.first, latest:g.latest, count:g.active, end:g.end})[view.order];
   const list = [...visible];
-  if (['email','first','latest','count'].includes(view.order)) {
+  if (['email','first','latest','count','end'].includes(view.order)) {
     list.sort((a,b) => {
       const x = value(a), y = value(b);
       if (x == null || y == null) return Number(x == null) - Number(y == null);
@@ -233,9 +237,13 @@ function updateList(animate = false) {
     'Drag or tap a service for quick actions' : 'Drag or tap a handle for quick actions';
   $('fold-all').innerHTML = allFolded ? icon('chevrons-down')+'Expand all' : icon('chevrons-up')+'Collapse all';
   $('account-toolbar').hidden = !view.records.length;
-  const filtering = view.filter !== 'all';
   const tags = [];
-  if (filtering) tags.push(`<button data-reset="filter">${filters[view.filter]} ${icon('x')}</button>`);
+  const tag = (key,label) => tags.push(`<button data-reset="${key}">${escapeHTML(label)} ${icon('x')}</button>`);
+  if (view.service) tag('service',view.service);
+  if (view.filter !== 'all') tag('filter',filters[view.filter]);
+  if (view.from && view.to) tag('range',dateText(view.from) + ' – ' + dateText(view.to));
+  else if (view.from) tag('range','Ended from ' + dateText(view.from));
+  else if (view.to) tag('range','Ended through ' + dateText(view.to));
   if (view.order !== 'added') {
     tags.push(`<button data-reset="order">${icon(view.direction > 0 ? 'arrow-up' : 'arrow-down')} ${orders[view.order]} ${icon('x')}</button>`);
   }
@@ -320,6 +328,7 @@ function render(animate = false) {
   updateSummary();
   if (calendar) updateCalendar();
   else updateList(animate);
+  refreshFinder();
 }
 
 function showRecords(records, animate = false) {
@@ -362,14 +371,20 @@ function showConnection(error) {
   $('connection').className = 'status ' + (error ? 'ending' : 'active');
   $('sync-warning').hidden = !error;
   $('sync-message').textContent = error ? error.message + ' Showing the last saved list.' : '';
+  refreshFinder();
 }
 
-function resetList(filter = 'all') {
+function clearFilters(filter = 'all') {
   $('search').value = '';
+  view.service = view.from = view.to = '';
   view.filter = filter;
   view.scope = 'all';
   view.order = filter === 'open' ? 'priority' : 'added';
   view.direction = 1;
+}
+
+function resetList(filter) {
+  clearFilters(filter);
   if (location.hash === '#calendar') location.hash = 'overview';
   else updateList(true);
 }
@@ -412,8 +427,11 @@ $('demo').onclick = async () => {
 $('filter-tags').onclick = event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.dataset.reset === 'filter') view.filter = 'all';
-  else { view.order = 'added'; view.direction = 1; }
+  const field = button.dataset.reset;
+  if (field === 'filter') view.filter = 'all';
+  else if (field === 'order') { view.order = 'added'; view.direction = 1; }
+  else if (field === 'range') view.from = view.to = '';
+  else if (field === 'service') view.service = '';
   updateList(true);
   $('filters').focus();
 };
@@ -526,10 +544,13 @@ function ask(title, details, accept, cancel, action) {
   $('confirm').showModal();
 }
 
-const presets = ['Codex', 'Claude Code', 'Antigravity', 'Other'];
+const presets = Catalog.services.map(s => s.name);
 const form = $('edit-form');
 let editing = null;
 let restartFrom = null;
+let recommendation;
+let manualPrice;
+let statusBeforeFree;
 let automaticStart;
 let initialDraft;
 
@@ -537,11 +558,100 @@ function choiceMarkup(label, value = label) {
   return `<option value="${escapeHTML(value)}">${escapeHTML(label)}</option>`;
 }
 
-$('services').innerHTML = presets.map(name => `<label>
-  <input type="radio" name="preset" class="sr" value="${name}">
-  <span>${name === 'Other' ? icon('plus') : logo(name)}${name}</span></label>`).join('');
+$('via').innerHTML = Object.entries(Catalog.channels).map(([key,name]) => choiceMarkup(name,key)).join('') +
+  choiceMarkup('Not recorded','');
 $('cycle').innerHTML = Object.entries(cycles).map(([key, info]) => choiceMarkup(info.label, key)).join('');
 $('currency').innerHTML = Ledger.currencies.map(c => choiceMarkup(c)).join('');
+
+function serviceChoices() {
+  const choices = new Map(presets.map(name => [Catalog.serviceKey(name),name]));
+  for (const {service} of view.records) {
+    const key = Catalog.serviceKey(service);
+    if (service && !choices.has(key)) choices.set(key,service);
+  }
+  return [...choices.values()].map(name=>choiceMarkup(name)).join('');
+}
+
+function serviceName() {
+  return $('services').value || $('service').value.trim();
+}
+
+function planName() {
+  return $('plan').value === '__custom__' ? $('custom-plan').value.trim() : $('plan').value;
+}
+
+function planChoices(selected = '') {
+  const service = serviceName();
+  const plans = Catalog.find(service)?.plans || [];
+  $('service-mark').innerHTML = service ? logo(service) : icon('plus');
+  const canChooseFree = !editing || editing.status === 'inactive';
+  const options = plans.filter(p=>!p.free || canChooseFree || p.name === selected);
+  const saved = new Set(view.records.filter(r => !view.demo && r.plan &&
+    Catalog.serviceKey(r.service) === Catalog.serviceKey(service) && !Catalog.plan(service,r.plan)).map(r=>r.plan));
+  saved.delete('__custom__');
+  const group = (title,names) => names.length ? `<optgroup label="${title}">${names.map(name=>choiceMarkup(name)).join('')}</optgroup>` : '';
+  $('plan').innerHTML = choiceMarkup('Choose plan','') +
+    options.filter(p=>!p.legacy).map(p=>choiceMarkup(p.name)).join('') +
+    group('Earlier plans',options.filter(p=>p.legacy).map(p=>p.name)) +
+    group('Saved plans',[...saved]) + choiceMarkup('Custom plan…','__custom__');
+  const custom = selected && !plans.some(p=>p.name === selected);
+  $('plan').value = custom ? '__custom__' : selected;
+  $('custom-plan').value = custom ? selected : '';
+}
+
+function updatePrice(fill) {
+  const service = serviceName(), plan = planName();
+  const via = $('via').value, currency = $('currency').value, cycle = $('cycle').value;
+  const offer = Catalog.plan(service,plan);
+  const list = Catalog.price(service,plan,via,currency,cycle);
+  const input = $('price');
+  if (fill && !manualPrice) {
+    input.value = list === null ? '' : String(list / 100);
+    input.setCustomValidity('');
+    if (list !== null) input.animate([{opacity:.55},{opacity:1}],{duration:motionOff.matches ? 120 : 180});
+  }
+  const help = $('price-help'), use = $('use-price');
+  help.hidden = true;
+  if (!plan || offer?.free) return;
+  let amount = list;
+  let unit = currency;
+  let label = via === 'apple' ? 'App Store price' : 'Web price';
+  if (amount === null && !view.demo && !view.private) {
+    const previous = view.records.filter(r=>r.id !== editing?.id && r.price !== null && r.via === via &&
+      r.plan === plan && r.currency === currency && r.cycle === cycle &&
+      Catalog.serviceKey(r.service) === Catalog.serviceKey(service)).sort((a,b)=>b.start.localeCompare(a.start))[0];
+    if (previous) { amount = previous.price; label = 'Last recorded price'; }
+  }
+  if (amount === null && via !== 'web') {
+    amount = Catalog.price(service,plan,'web',currency,cycle);
+    label = 'Web price only';
+  }
+  if (amount === null && currency !== 'USD') {
+    unit = 'USD';
+    const store = Catalog.price(service,plan,via,unit,cycle);
+    amount = store ?? Catalog.price(service,plan,'web',unit,cycle);
+    label = store !== null && via === 'apple' ? 'US App Store price' : 'US web price';
+  }
+  const same = unit === currency && input.value !== '' && amount !== null && Number(input.value.replace(',','.')) === amount / 100;
+  if ((amount === null && !offer) || (same && list === null)) return;
+  help.hidden = false;
+  $('price-note').textContent = amount === null ? 'Enter the amount on your receipt.' :
+    label + (offer?.seat ? ' per seat' : '') + (offer?.legacy ? ' · Earlier plan' : '') + (same ? ' · Editable' : '');
+  use.hidden = same || amount === null;
+  if (!use.hidden) {
+    const currencyDisplay = unit === currency ? 'symbol' : 'code';
+    use.textContent = 'Use ' + new Intl.NumberFormat('en-US',{style:'currency',currency:unit,currencyDisplay}).format(amount/100);
+    use.onclick = () => {
+      $('currency').value = unit;
+      input.value = String(amount / 100);
+      manualPrice = false;
+      input.setCustomValidity('');
+      $('edit-error').textContent = '';
+      updatePrice(false);
+      input.focus();
+    };
+  }
+}
 
 function toggleField(name, visible) {
   $(name).hidden = !visible;
@@ -561,7 +671,9 @@ function refreshEditor() {
   $('save').textContent = editing ? 'Save changes' : only ? 'Save email' : ended ? 'Save past subscription' : 'Add subscription';
   const start = $('start').value;
   const mode = $('withdrawal').value;
-  toggleField('other-field', form.elements.preset.value === 'Other');
+  toggleField('other-field', !$('services').value);
+  toggleField('custom-plan-field', $('plan').value === '__custom__');
+  $('via-field').hidden = $('via').disabled = inactive;
   $('billing').hidden = $('billing').disabled = inactive;
   $('estimate').hidden = mode !== '14d';
   $('estimate-note').hidden = mode === 'off';
@@ -619,40 +731,43 @@ function openEditor(source, mode) {
   const another = mode === 'another';
   const sameEmail = mode === 'service';
   const past = mode === 'past';
-  const record = sameEmail || past ? null : source;
+  const suggested = mode === 'suggested';
+  recommendation = suggested && source.account && !view.demo ? source : null;
+  const record = sameEmail || past || suggested ? null : source;
   editing = !view.demo && mode === 'edit' ? record || null : null;
   restartFrom = null;
   form.reset();
   for (const control of form.elements) control.setCustomValidity?.('');
   form.dataset.heading = editing ? (record.service ? 'Edit subscription' : 'Edit email') :
-    past ? 'Add subscription' : another ? 'Add another account' : sameEmail ? 'Add service' : 'Add account';
+    past || suggested ? 'Add subscription' : another ? 'Add another account' : sameEmail ? 'Add service' : 'Add account';
   $('delete').hidden = !editing;
   $('delete').title = editing && !editing.service ? 'Delete email' : 'Delete subscription';
   $('delete').setAttribute('aria-label',$('delete').title);
   $('sample-hint').hidden = !view.demo;
   $('edit-error').textContent = '';
   $('email-only').checked = Boolean(record && !record.service);
-  $('only-label').hidden = Boolean(record?.service || sameEmail || past);
+  $('only-label').hidden = Boolean(record?.service || sameEmail || past || suggested);
   const known = view.demo || view.private ? [] : [...new Set(view.records.map(r => r.account))];
   $('known-emails').innerHTML = known.map(email => choiceMarkup(email)).join('');
-  const taken = sameEmail ? view.records.filter(r => Ledger.accountKey(r.account) === Ledger.accountKey(source.account)).map(r => r.service.toLowerCase()) : [];
-  const template = past ? source : record;
-  const preset = template?.service || presets.find(name => !taken.includes(name.toLowerCase())) || 'Codex';
-  const other = !presets.slice(0, -1).includes(preset);
-  form.elements.preset.value = other ? 'Other' : preset;
-  $('service').value = other && template ? preset : '';
-  const suggestions = new Set(['ChatGPT', 'Cursor', 'Gemini', 'GitHub Copilot', 'Perplexity']);
-  if (!view.demo) view.records.forEach(r => { if (r.service && !presets.includes(r.service)) suggestions.add(r.service); });
-  $('service-names').innerHTML = Array.from(suggestions, s => choiceMarkup(s)).join('');
+  const taken = sameEmail ? view.records.filter(r => Ledger.accountKey(r.account) === Ledger.accountKey(source.account)).map(r => Catalog.serviceKey(r.service)) : [];
+  const template = past || suggested ? source : record;
+  const preset = template?.service || presets.find(name => !taken.includes(Catalog.serviceKey(name))) || 'Codex';
+  $('services').innerHTML = serviceChoices() + choiceMarkup('Other…','');
+  $('services').value = presets.includes(preset) ? preset : '';
+  $('service').value = $('services').value ? '' : preset;
   $('account').value = another ? '' : source?.account || '';
-  $('plan').value = template?.plan || '';
+  const tier = template?.plan || '';
+  planChoices((past || another || suggested) && Catalog.plan(preset,tier)?.free ? '' : tier);
+  $('via').value = template?.via || (editing?.service ? '' : 'web');
   $('status').value = another ? 'active' : past || record?.ended ? 'ended' : record?.status || 'active';
+  statusBeforeFree = $('status').value === 'inactive' && Catalog.plan(preset,tier)?.free ? 'active' : null;
   const inactiveOption = $('status').querySelector('[value="inactive"]');
   inactiveOption.disabled = inactiveOption.hidden = Boolean(editing && editing.status !== 'inactive');
   automaticStart = another || !record?.start;
   $('start').value = past ? '' : automaticStart ? view.day : record.start;
   $('cycle').value = template?.cycle || 'monthly';
-  $('price').value = record?.price != null ? String(record.price / 100) : '';
+  manualPrice = record?.price != null;
+  $('price').value = manualPrice ? String(record.price / 100) : '';
   $('currency').value = template?.currency || (!view.demo && view.records[0]?.currency) || 'USD';
   const withdrawal = another || record?.status === 'inactive' ? '14d' : record?.withdrawal || '14d';
   $('withdrawal').value = ['14d','off'].includes(withdrawal) ? withdrawal : 'custom';
@@ -669,11 +784,13 @@ function openEditor(source, mode) {
   $('ended').value = another ? '' : record?.ended || '';
   $('more-fields').open = Boolean($('notes').value || $('renewal').value || $('claimed').value || $('initial').value);
   refreshEditor();
+  updatePrice(!record);
   initialDraft = draft();
   $('editor').showModal();
   $('editor').scrollTop = 0;
-  if (sameEmail) form.querySelector('input[name=preset]:checked').focus();
-  if (past && source) $('start').focus();
+  if (sameEmail) $('services').focus();
+  if (suggested && source.account) $('plan').focus();
+  if (past && source?.account) $('start').focus();
 }
 
 function hasDraft() {
@@ -738,6 +855,25 @@ function changePeriod() {
 form.addEventListener('input', event => {
   event.target.setCustomValidity('');
   $('edit-error').textContent = '';
+  const field = event.target.id;
+  if (field === 'price') manualPrice = Boolean($('price').value);
+  if (field === 'services') {
+    $('service').value = '';
+    planChoices();
+  }
+  if (field === 'plan' || field === 'services') {
+    if (Catalog.plan(serviceName(),planName())?.free) {
+      statusBeforeFree ??= $('status').value;
+      $('status').value = 'inactive';
+    } else if (statusBeforeFree) {
+      $('status').value = statusBeforeFree;
+      statusBeforeFree = null;
+    }
+  }
+  if (field === 'status' && statusBeforeFree) {
+    $('plan').value = '';
+    statusBeforeFree = null;
+  }
   if (event.target === $('start')) automaticStart = false;
   if (event.target === $('status') && automaticStart) $('start').value = $('status').value === 'ended' ? '' : view.day;
   if (event.target === $('email-only') && editing && !editing.service) $('status').value = 'active';
@@ -748,11 +884,11 @@ form.addEventListener('input', event => {
     changePeriod();
   }
   refreshEditor();
+  if (['plan','services','cycle','currency','via'].includes(field)) updatePrice(true);
+  if (['price','custom-plan','service','status'].includes(field)) updatePrice(false);
 });
-$('services').onchange = () => {
-  refreshEditor();
-  if (form.elements.preset.value === 'Other') $('service').focus();
-};
+$('services').onchange = () => { if (!$('services').value) $('service').focus(); };
+$('plan').onchange = () => { if ($('plan').value === '__custom__') $('custom-plan').focus(); };
 form.addEventListener('invalid', event => {
   if ($('more-fields').contains(event.target)) $('more-fields').open = true;
 }, true);
@@ -762,8 +898,9 @@ function readDraft() {
   const selection = only ? 'inactive' : $('status').value;
   const status = selection === 'ended' ? 'canceled' : selection;
   const inactive = status === 'inactive';
-  const preset = form.elements.preset.value;
-  const service = only ? '' : preset === 'Other' ? $('service').value.trim() : preset;
+  const service = only ? '' : serviceName();
+  const plan = only ? '' : planName();
+  if (!only && !plan && $('plan').value === '__custom__') $('custom-plan').setCustomValidity('Enter a plan name.');
   const account = $('account').value.trim();
   if (!only && !service) $('service').setCustomValidity('Enter a service name.');
   if (!account) $('account').setCustomValidity('Enter an account name or email.');
@@ -774,7 +911,7 @@ function readDraft() {
   }
   if (!form.reportValidity()) return null;
   const updated = {
-    id: editing?.id || newRecordId(), service, account, plan: only ? '' : $('plan').value.trim(), status,
+    id: editing?.id || newRecordId(), service, account, plan, status,
     start: inactive ? null : $('start').value, cycle: $('cycle').value, price, currency: $('currency').value,
     withdrawal: inactive ? 'off' : $('withdrawal').value === 'custom' ? $('custom').value : $('withdrawal').value,
     renewal: status === 'active' && $('renewal').value || null,
@@ -782,6 +919,7 @@ function readDraft() {
     notes: only ? '' : $('notes').value.trim()
   };
   if (!inactive) {
+    if ($('via').value) updated.via = $('via').value;
     const history = restartFrom ? Ledger.apply(restartFrom, 'start', view.day).previous : editing?.previous;
     const previous = history ? [...history] : [];
     const initial = $('initial').value;
@@ -815,16 +953,20 @@ form.onsubmit = async event => {
     $('save').textContent = 'Saving…';
   }
   try {
-    const records = await StorageBook.write(current => Ledger.change(current, editing, updated));
+    const records = await StorageBook.write(current => {
+      if (recommendation && updated.status === 'active' &&
+          Ledger.accountKey(recommendation.account) === Ledger.accountKey(updated.account) &&
+          Catalog.serviceKey(recommendation.service) === Catalog.serviceKey(updated.service)) {
+        const choices = Ledger.recommend(current,updated.service,view.day,recommendation.idleOnly);
+        if (!choices.some(c=>c.key === Ledger.accountKey(updated.account) && c.end === recommendation.end)) {
+          throw new Error('This account changed. Reopen Find email to check its latest subscription.');
+        }
+      }
+      return Ledger.change(current, editing, updated);
+    });
     $('editor').close();
     view.folded.delete(Ledger.accountKey(updated.account));
-    if (!editing) {
-      view.scope = 'all';
-      $('search').value = '';
-      view.filter = 'all';
-      view.order = 'added';
-      view.direction = 1;
-    }
+    if (!editing) clearFilters();
     showRecords(records);
     const target = $('rows').querySelector(`[data-id="${updated.id}"] .service,button[data-edit][data-id="${updated.id}"]`);
     const message = editing ? 'Changes saved' : updated.service ? 'Subscription added' : 'Email added';
@@ -862,9 +1004,10 @@ function showHistory(source) {
   const account = Ledger.accountKey(source.account);
   const records = view.records.filter(r => Ledger.accountKey(r.account) === account);
   const events = Ledger.timeline(records).reverse();
-  const lines = events.map(({record,date,kind,plan,deadline,past}) => `<li>
+  const lines = events.map(({record,date,kind,plan,via,deadline,past}) => `<li>
     ${logo(record.service)}<span><strong>${escapeHTML(record.service)}</strong>
-    ${plan ? `<small> · ${escapeHTML(plan)}</small>` : ''}<span class="kind ${kindClass(kind)}">${kind}</span>
+    ${plan ? `<small> · ${escapeHTML(plan)}</small>` : ''}
+    ${via && kind === 'Subscribed' ? `<small> · ${Catalog.channels[via]}</small>` : ''}<span class="kind ${kindClass(kind)}">${kind}</span>
     ${past && deadline ? `<small>Withdrawal estimate · ${dateText(deadline)}</small>` : ''}</span>
     <time datetime="${date}">${dateText(date)}</time></li>`);
   showPanel('Subscription history', `<p class="history-email">${icon('mail')}${view.private ? 'Email hidden' : escapeHTML(source.account)}</p>
@@ -930,10 +1073,89 @@ $('rows').onclick = event => {
   else edit(record);
 };
 
+let preferredService = '';
+$('find-email').onclick = () => {
+  showPanel('Find an email',`
+    <label class="field">Service<select id="find-service">${serviceChoices()}</select></label>
+    <label class="pair idle-option"><input id="idle-only" type="checkbox">Only emails with no active plans</label>
+    <div id="recommendations" aria-live="polite"></div>`);
+  const service = $('find-service');
+  const recent = view.records.find(r=>Ledger.lastEnd(r,view.day));
+  const preferred = view.service || preferredService || recent?.service;
+  if (preferred) service.value = Catalog.find(preferred)?.name || preferred;
+  if (!service.value) service.selectedIndex = 0;
+  service.onchange = () => { preferredService = service.value; refreshFinder(); };
+  $('idle-only').onchange = refreshFinder;
+  refreshFinder();
+  service.focus();
+};
+
+function refreshFinder() {
+  const panel = $('recommendations');
+  if (!panel || !$('panel').open) return;
+  if (StorageBook.shared && !$('sync-warning').hidden) {
+    panel.innerHTML = '<p class="note">Reconnect to the Mac mini to check the latest end dates.</p>';
+    return;
+  }
+  const service = $('find-service').value;
+  const idleOnly = $('idle-only').checked;
+  const choices = Ledger.recommend(view.records,service,view.day,idleOnly);
+  const focused = document.activeElement.dataset.candidate;
+  const rule = 'Sorted by last end date. Active and scheduled plans for this service are excluded.';
+  if (!choices.length) {
+    const hasEnd = view.records.some(r=>Catalog.serviceKey(r.service) === Catalog.serviceKey(service) && Ledger.lastEnd(r,view.day));
+    const reason = !hasEnd ? 'No past end dates recorded for this service.' :
+      idleOnly ? 'No idle email qualifies. Try including emails with other active plans.' :
+      'These emails still have access, a scheduled plan or an unknown last end date.';
+    panel.innerHTML = `<div class="stack">
+      <strong>No matching email</strong>
+      <p class="note">${reason}</p>
+      <div class="actions">
+        <button id="find-past" class="button">Add past subscription</button>
+        <button id="find-new" class="button primary">${icon('plus')}Add subscription</button>
+      </div></div>`;
+    $('find-new').onclick = () => openEditor({service},'suggested');
+    $('find-past').onclick = () => openEditor({service},'past');
+    return;
+  }
+  const [best,...others] = choices;
+  const name = choice => `<strong class="candidate-email">${escapeHTML(accountTitle(choice))}</strong>`;
+  function when(choice) {
+    const days = distance(choice.end,view.day);
+    const elapsed = days === 0 ? 'today' : days === 1 ? '1 day ago' : days + ' days ago';
+    const active = choice.active ? `<small>${choice.active} other active ${choice.active === 1 ? 'service' : 'services'}</small>` : '';
+    return `<span>Ended <time datetime="${choice.end}">${dateText(choice.end)}</time> · ${elapsed}</span>${active}`;
+  }
+  const option = choice => `<button type="button" class="alternative" data-candidate="${choice.record.id}">
+    <span>${name(choice)}${when(choice)}</span>${icon('arrow-right')}</button>`;
+  panel.innerHTML = `<div class="pick stack">
+      <div class="chosen">
+        <span class="pair">${icon('circle-check')}${view.demo ? 'Sample recommendation' : 'Recommended'}</span>
+        ${name(best)}${when(best)}
+      </div>
+      <button id="use-email" class="button primary" data-candidate="${best.record.id}">Use email${icon('arrow-right')}</button>
+      <p class="note">${rule}</p>
+      ${others.length ? `<div class="alternatives">${others.map(option).join('')}</div>` : ''}
+    </div>`;
+  panel.onclick = event => {
+    const button = event.target.closest('[data-candidate]');
+    if (!button) return;
+    const choice = choices.find(c=>c.record.id === button.dataset.candidate);
+    const {plan,cycle,currency,via} = choice.record;
+    edit({account:choice.email,service,plan,cycle,currency,via,idleOnly,end:choice.end},'suggested');
+  };
+  if (focused) (panel.querySelector(`[data-candidate="${focused}"]`) || $('find-service')).focus({preventScroll:true});
+}
+
 $('filters').onclick = () => {
   const options = obj => Object.entries(obj).map(([key,label]) => choiceMarkup(label, key)).join('');
   showPanel('Filter and sort', `<form id="filter-form" class="stack">
+    <label class="field">Service<select id="filter-service">${choiceMarkup('All services','')}${serviceChoices()}</select></label>
     <label class="field">Show<select id="show">${options(filters)}</select></label>
+    <div class="columns">
+      <label class="field">Ended from<input id="end-from" type="date" min="1900-01-01" max="${view.day}"></label>
+      <label class="field">Ended through<input id="end-to" type="date" min="1900-01-01" max="${view.day}"></label>
+    </div>
     <label class="field">Sort by<select id="sort">${options(orders)}</select></label>
     <label class="field" id="direction-field">Order<select id="direction">
       <option value="1">Ascending</option><option value="-1">Descending</option>
@@ -943,14 +1165,34 @@ $('filters').onclick = () => {
       <button class="button primary">Apply filters</button>
     </div>
   </form>`);
+  $('filter-service').value = view.service;
+  $('end-from').value = view.from;
+  $('end-to').value = view.to;
+  const dateRange = () => {
+    $('end-to').min = $('end-from').value || '1900-01-01';
+    if (($('end-from').value || $('end-to').value) && $('sort').value === 'added') {
+      $('sort').value = 'end';
+      $('sort').onchange();
+    }
+  };
+  $('end-from').oninput = $('end-to').oninput = dateRange;
+  $('end-to').min = view.from || '1900-01-01';
   $('show').value = view.filter;
   $('sort').value = view.order;
   $('direction').value = view.direction;
-  $('sort').onchange = () => { $('direction-field').hidden = ['added','priority'].includes($('sort').value); };
+  $('sort').onchange = () => {
+    const sort = $('sort').value;
+    $('direction-field').hidden = ['added','priority'].includes(sort);
+    $('direction').options[0].text = sort === 'end' ? 'Oldest first' : 'Ascending';
+    $('direction').options[1].text = sort === 'end' ? 'Newest first' : 'Descending';
+  };
   $('sort').onchange();
   $('clear-filter').onclick = () => { $('panel').close(); resetList(); };
   $('filter-form').onsubmit = event => {
     event.preventDefault();
+    view.service = $('filter-service').value;
+    view.from = $('end-from').value;
+    view.to = $('end-to').value;
     view.filter = $('show').value;
     view.order = $('sort').value;
     view.direction = $('direction-field').hidden ? 1 : Number($('direction').value);

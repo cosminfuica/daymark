@@ -161,7 +161,20 @@ input[type=date]::-webkit-date-and-time-value { text-align: left; }
 input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; }
 input:user-invalid, textarea:user-invalid { border-color: var(--danger); }
 textarea { resize: vertical; }
-select { padding-right: 8px; }
+select { appearance: none; padding-right: 28px; text-overflow: ellipsis; }
+.field:has(> select), .service-picker { position: relative; }
+.field:has(> select)::after, .service-picker::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  right: 14px;
+  bottom: 20px;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
 :is(button,a,select,input,textarea) { -webkit-tap-highlight-color: transparent; }
 .error { color: var(--danger); font-size: var(--compact); font-weight: 520; }
 .error:empty { display: none; }
@@ -311,6 +324,37 @@ select { padding-right: 8px; }
 #filter-tags button { padding: 8px 12px; background: var(--wash); }
 #filter-tags button:hover { background: var(--line); }
 #filter-tags svg { width: 16px; }
+.last-end { display: block; margin-top: 4px; color: var(--focus); font-weight: 550; }
+#filter-form { grid-template-columns: minmax(0,1fr); }
+.idle-option { min-height: 44px; cursor: pointer; font-size: var(--compact); }
+#idle-only { width: 18px; min-height: 18px; height: 18px; accent-color: var(--solid); margin: 0; }
+.pick, .chosen { grid-template-columns: minmax(0,1fr); }
+.chosen { display: grid; gap: 6px; }
+.chosen .pair { color: var(--good); font-weight: 550; font-size: var(--compact); }
+.chosen .candidate-email { font-size: 1.25rem; line-height: 1.35; letter-spacing: -.025em; }
+.candidate-email { overflow-wrap: anywhere; }
+.chosen > span:not(.pair), .alternative span span { color: var(--muted); font-size: var(--compact); font-weight: 450; }
+.alternative small { font-weight: 450; }
+.alternative { width: 100%; gap: 12px; text-align: left; padding: 12px 4px; justify-content: space-between; }
+.alternative > span { display: grid; gap: 4px; min-width: 0; }
+.alternative + .alternative { border-top: var(--hairline); border-top-left-radius: 0; border-top-right-radius: 0; }
+.alternative:hover svg { transform: translateX(2px); }
+#recommendations > div { animation: arrive 180ms var(--ease); }
+@media (max-width: 460px) {
+  #filters { position: relative; padding-inline: 10px; }
+  #filters > span:first-of-type { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #filter-count { position: absolute; top: -6px; right: -4px; }
+  #find-email { padding-inline: 10px; }
+}
+@media (max-width: 380px) {
+  #find-email svg { display: none; }
+  .search > svg { left: 10px; }
+  .search input { padding-left: 32px; padding-right: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #recommendations > div { animation: fade 120ms var(--ease); }
+  .alternative:hover svg { transform: none; }
+}
 #list-view, #calendar-view { animation: arrive 320ms var(--ease); }
 #account-toolbar, #scopes, .who, .email-tools, .service-count, .compact-services { display: flex; align-items: center; }
 #account-toolbar { gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -648,30 +692,12 @@ legend { padding: 0; margin-bottom: 6px; }
 #edit-form > .field .title-row { margin: 0; }
 #only-label { font-weight: 460; font-size: var(--fine); min-height: 44px; cursor: pointer; }
 #email-only { width: 17px; min-height: 17px; height: 17px; accent-color: var(--solid); cursor: pointer; }
-.choices { display: grid; grid-template-columns: auto auto auto auto; gap: 8px; }
-.choices label { min-width: 0; }
-.choices input { min-width: 0; min-height: 0; border: none; appearance: none; }
-.choices label > span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  min-height: 48px;
-  width: 100%;
-  gap: 6px;
-  padding: 8px;
-  border: var(--hairline);
-  border-radius: var(--radius);
-  font-size: var(--fine);
-}
-.choices label:hover > span { background: var(--hover); }
-.choices input:checked + span { background: var(--wash); box-shadow: inset 0 0 0 1px var(--ink); }
-.choices input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 3px; }
-.choices label:active .logo { transform: scale(.92); }
-.choices .logo { width: 24px; height: 24px; border: none; border-radius: 6px; transition: transform var(--press); }
-.choices img { width: 20px; height: 20px; }
-#other-field { margin-top: 8px; }
-#other-field input { margin-top: 6px; }
+.service-picker select { padding-left: 38px; }
+#service-mark { position: absolute; top: 50%; left: 8px; translate: 0 -50%; pointer-events: none; }
+#service-mark .logo { height: 24px; width: 24px; border-radius: 6px; border: 0; }
+#service-mark img { width: 20px; height: 20px; }
+#price-help { margin-top: -8px; justify-content: space-between; gap: 0 8px; }
+#price-help .link { margin-block: -6px; }
 #estimate { grid-template-rows: auto 1fr; }
 #end-preview { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; color: var(--ink); background: var(--wash); border-radius: 10px; font-size: var(--compact); }
 #estimate-note { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: var(--fine); margin-block: -6px; }
@@ -708,8 +734,6 @@ details[open] .extras { animation: arrive 220ms var(--ease); }
 @media (max-width: 570px) {
   dialog, #editor { padding: 20px 16px max(20px, env(safe-area-inset-bottom)); width: 100%; margin: auto 0 0; border-radius: 20px 20px 0 0; max-height: calc(100dvh - max(16px, env(safe-area-inset-top))); }
   #confirm { padding: 20px; width: min(94%, 420px); margin: auto; border-radius: 20px; }
-  .choices { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .choices label > span { font-size: var(--compact); }
   .columns { gap: 12px; }
   input[type=date] { padding-inline: 8px; }
   .field { font-size: var(--compact); }
@@ -718,11 +742,10 @@ details[open] .extras { animation: arrive 220ms var(--ease); }
 }
 @media (max-width: 380px) {
   .columns { grid-template-columns: minmax(0,1fr); }
-  .choices label > span { padding-inline: 4px; font-size: var(--fine); }
   dialog .actions .button { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  dialog, dialog[open], .choices label:active .logo { transform: none; }
+  dialog, dialog[open] { transform: none; }
   summary svg { transition: none; }
   @starting-style { dialog[open] { transform: none; } }
   #notice, details[open] .extras { animation: fade 120ms var(--ease); }

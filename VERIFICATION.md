@@ -4,20 +4,20 @@ Use a fresh checkout for these checks. The browser tests use invented accounts a
 
 ## Automated tests
 
-Install Node.js 24 or newer. From the project root, run the 29 tests for dates, account history, storage, and the HTTP server.
+Install Node.js 24 or newer. From the project root, run the 34 tests for dates, prices, account history, storage, and the HTTP server.
 
 ```sh
 node --test tests/*.test.cjs
 ```
 
-The other 27 tests use Google Chrome and the Playwright library. If you already have Playwright on the Node module path, skip the installation command.
+The other 35 tests use Google Chrome and the Playwright library. If you already have Playwright on the Node module path, skip the installation command.
 
 ```sh
 npm install --no-save --package-lock=false playwright
 node --test --test-concurrency=1 --test-timeout=45000 tests/browser.cjs tests/host-browser.cjs
 ```
 
-To run all 56 tests together, use the same setup and run this command.
+To run all 69 tests together, use the same setup and run this command.
 
 ```sh
 node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/browser.cjs tests/host-browser.cjs
@@ -26,6 +26,7 @@ node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/bro
 |Suite|What it checks|
 |---|---|
 |[Account history](tests/accounts.test.cjs)|Grouping by email, aliases, distinct services, reactivation, independent claims, and overlapping withdrawal windows.|
+|[Plans and recommendations](tests/plans.test.cjs)|Published rates by currency and billing interval, purchase channel persistence, repeated periods, expired access, ties, unknown dates, eligibility and range boundaries.|
 |[Dates and totals](tests/model.test.cjs)|Calendar days, daylight saving time, month ends, leap years, paid-through access, and separate totals by currency.|
 |[Browser storage](tests/storage.test.cjs)|First visit, empty lists, blocked or full storage, unreadable records, and conflicts between tabs.|
 |[Standalone browser](tests/browser.cjs)|Account entry, dates, filters, pointer and emulated touch drag, keyboard navigation, Undo, privacy, calendar, and JSON backups.|
@@ -33,6 +34,8 @@ node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/bro
 |[Shared browser](tests/host-browser.cjs)|Updates between two browsers, reconnecting with a draft, stale responses, concurrent edits, and importing a backup without restoring a record another device deleted during review.|
 
 The [past subscription](README.md#add-a-past-subscription) checks cover a new email, an email with no services, multiple completed periods, and a past period for a currently active service. They verify the date range, claim history, active counts, spend, renewals, privacy, reloads, backup import, and visibility in a second browser.
+
+The [email finder](README.md#choose-an-email-for-your-next-subscription) checks use two browsers with a temporary host. They verify that disconnecting hides the ranking, another purchase invalidates a recommendation without losing a draft, and ending access makes the email available again. The standalone tests also cover old custom values, manual prices, free plans, privacy and optional USD suggestions.
 
 ## Check a Mac installation
 

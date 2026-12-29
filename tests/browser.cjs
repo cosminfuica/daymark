@@ -38,9 +38,9 @@ test('two logins, withdrawal and renewal, cancel, discard, delete, and reload', 
   const rows = p.locator('#rows');
   const row = account => rows.getByRole('row').filter({ hasText:account });
   await p.locator('#add').click();
-  await p.locator('#services label').filter({hasText:'Claude Code'}).click();
+  await p.locator('#services').selectOption('Claude Code');
   await p.locator('#account').fill('first@example.com');
-  await p.locator('#plan').fill('Max');
+  await p.locator('#plan').selectOption('Max');
   await p.locator('#price').fill('19,99');
   await p.locator('#start').fill('2026-03-15');
   assert.equal(await p.locator('#end-preview').innerText(),'Mar 29, 2026');
@@ -97,7 +97,7 @@ test('phone entry, custom deadline, overlapping calendar events, search, privacy
   await p.reload();
   await p.getByText('No subscriptions yet').waitFor();
   await p.locator('#add').click();
-  await p.locator('#services label').filter({hasText:'Other'}).click();
+  await p.locator('#services').selectOption('');
   await p.locator('#service').fill('工具 <b>Custom</b>');
   await p.locator('#account').fill('private@example.com');
   await p.locator('#start').fill('2026-03-12');
@@ -174,26 +174,29 @@ test('a stale tab cannot replace another edit, and a failed write preserves the 
   other.setDefaultTimeout(4500);
   await other.goto(url);
   await p.locator('[data-edit]').click();
-  await p.locator('#plan').fill('Older draft');
+  await p.locator('#plan').selectOption('__custom__');
+  await p.locator('#custom-plan').fill('Older draft');
   await other.locator('[data-edit]').click();
-  await other.locator('#plan').fill('First saved');
+  await other.locator('#plan').selectOption('__custom__');
+  await other.locator('#custom-plan').fill('First saved');
   await save(other);
   await p.locator('#save').click();
   await p.locator('#edit-error').filter({hasText:'changed in another tab'}).waitFor();
-  assert.equal(await p.locator('#plan').inputValue(), 'Older draft');
+  assert.equal(await p.locator('#custom-plan').inputValue(), 'Older draft');
   await p.keyboard.press('Escape');
   await p.locator('#accept').click();
   await p.reload();
   assert.match(await p.locator('#rows').innerText(),/First saved/);
   await p.locator('[data-edit]').click();
-  await p.locator('#plan').fill('Retried plan');
+  await p.locator('#plan').selectOption('__custom__');
+  await p.locator('#custom-plan').fill('Retried plan');
   await p.evaluate(() => {
     window.normalSet = Storage.prototype.setItem;
     Storage.prototype.setItem = () => { throw new DOMException('Full','QuotaExceededError'); };
   });
   await p.locator('#save').click();
   await p.locator('#edit-error').filter({hasText:'Could not save'}).waitFor();
-  assert.equal(await p.locator('#plan').inputValue(),'Retried plan');
+  assert.equal(await p.locator('#custom-plan').inputValue(),'Retried plan');
   await p.evaluate(() => { Storage.prototype.setItem = window.normalSet; });
   await save(p);
   await p.reload();
@@ -282,12 +285,12 @@ test('moving the only event on a calendar day restores the agenda and focus', as
 test('the renewal filter includes day seven, and compact keyboard order follows the layout', async t => {
   const page = await open(t, 390);
   const buttons = [];
-  for (let i=0; i<13; i++) {
+  for (let i=0; i<14; i++) {
     await page.keyboard.press('Tab');
     buttons.push(await page.evaluate(() => document.activeElement.id || document.activeElement.textContent.trim()));
   }
   assert.deepEqual(buttons.slice(1,6), ['privacy','theme','preferences','Overview','Calendar']);
-  assert.deepEqual(buttons.slice(-3), ['add','search','filters']);
+  assert.deepEqual(buttons.slice(-4), ['add','search','filters','find-email']);
   await page.locator('#add').click();
   await page.locator('#cycle').selectOption('weekly');
   await page.locator('#account').fill('weekly@example.com');
@@ -340,9 +343,9 @@ test('email accounts combine services, preserve plus aliases, support email-only
   await save(p);
   await p.locator('[data-add-service]').click();
   assert.equal(await p.locator('#account').inputValue(),account);
-  assert.equal(await p.locator('#services :checked').inputValue(),'Claude Code');
+  assert.equal(await p.locator('#services').inputValue(),'Claude Code');
   await p.locator('#account').fill('WORK@example.com ');
-  await p.locator('#services label').filter({hasText:'Claude Code'}).click();
+  await p.locator('#services').selectOption('Claude Code');
   await p.locator('#price').fill('15');
   await save(p);
   await p.reload();
@@ -694,9 +697,10 @@ test('a service shortcut logs earlier periods for the same plan without editing 
   const p = await open(t);
   await p.locator('#add').click();
   await p.locator('#account').fill('work@example.com');
-  await p.locator('#services label').filter({hasText:'Other'}).click();
+  await p.locator('#services').selectOption('');
   await p.locator('#service').fill('Custom Studio');
-  await p.locator('#plan').fill('Plus');
+  await p.locator('#plan').selectOption('__custom__');
+  await p.locator('#custom-plan').fill('Plus');
   await p.locator('#price').fill('20');
   await p.locator('#more-fields summary').click();
   await p.locator('#notes').fill('Current plan only');
@@ -709,7 +713,7 @@ test('a service shortcut logs earlier periods for the same plan without editing 
   await past.click();
   assert.equal(await p.locator('#account').inputValue(),active.account);
   assert.equal(await p.locator('#service').inputValue(),active.service);
-  assert.equal(await p.locator('#plan').inputValue(),active.plan);
+  assert.equal(await p.locator('#custom-plan').inputValue(),active.plan);
   assert.equal(await p.locator('#status').inputValue(),'ended');
   for(const field of ['start','ended','notes','price']) assert.equal(await p.locator('#'+field).inputValue(),'');
   await p.locator('#start').fill('2026-03-01');
@@ -771,4 +775,225 @@ test('history on a masked email-only account keeps a recent past claim separate 
   await copy.locator('[data-history]').click();
   assert.deepEqual(await copy.locator('.timeline .kind').allInnerTexts(),['Withdrawal claimed','Ended','Subscribed']);
   assert.deepEqual(await copy.locator('.timeline time').allInnerTexts(),['Mar 23, 2026','Mar 22, 2026','Mar 20, 2026']);
+});
+
+test('plan selectors suggest prices by store and cycle, preserving overrides and recorded purchases', async t=>{
+  const p = await open(t,390);
+  await p.locator('#add').click();
+  await p.locator('#account').fill('store@example.com');
+  assert.equal(await p.locator('#services').evaluate(el=>el.tagName),'SELECT');
+  for(const name of ['Codex','Claude Code','Antigravity','Cursor','Kimi','GLM']) {
+    assert.equal(await p.locator('#services option').filter({hasText:name}).count(),1);
+  }
+  await p.locator('#services').selectOption('Claude Code');
+  await p.locator('#plan').selectOption('Pro');
+  const price = p.locator('#price');
+  assert.equal(await price.inputValue(),'20');
+  await p.locator('#cycle').selectOption('yearly');
+  assert.equal(await price.inputValue(),'200');
+  await p.locator('#via').selectOption('apple');
+  assert.equal(await price.inputValue(),'214.99');
+  await p.locator('#currency').selectOption('RON');
+  assert.equal(await price.inputValue(),'1199.99');
+  await p.locator('#via').selectOption('android');
+  assert.equal(await price.inputValue(),'');
+  await price.fill('875.45');
+  await p.locator('#via').selectOption('apple');
+  assert.equal(await price.inputValue(),'875.45');
+  await save(p);
+  await p.reload();
+  await p.locator('tr [data-edit]').click();
+  assert.equal(await p.locator('#via').inputValue(),'apple');
+  assert.equal(await price.inputValue(),'875.45');
+  assert.equal(await p.locator('#plan').inputValue(),'Pro');
+  await p.locator('#cycle').selectOption('monthly');
+  assert.equal(await price.inputValue(),'875.45');
+  await p.locator('#use-price').click();
+  assert.equal(await price.inputValue(),'99.99');
+  await save(p);
+  assert.match(await p.locator('#rows').innerText(),/Apple App Store/);
+  await p.locator('[data-history]').click();
+  assert.match(await p.locator('.timeline').innerText(),/Apple App Store/);
+});
+
+test('service changes clear suggested amounts, reuse a saved store price and support free logins', async t=>{
+  const p = await open(t);
+  await p.locator('#add').click();
+  await p.locator('#account').fill('mobile@example.com');
+  await p.locator('#plan').selectOption('Plus');
+  assert.equal(await p.locator('#price').inputValue(),'20');
+  await p.locator('#services').selectOption('Kimi');
+  assert.equal(await p.locator('#price').inputValue(),'');
+  await p.locator('#plan').selectOption('Max');
+  await p.locator('#via').selectOption('android');
+  assert.equal(await p.locator('#price').inputValue(),'');
+  await p.locator('#price').fill('90');
+  await save(p);
+  await p.locator('#add').click();
+  await p.locator('#account').fill('work@example.com');
+  await p.locator('#services').selectOption('Kimi');
+  await p.locator('#via').selectOption('android');
+  await p.locator('#plan').selectOption('Max');
+  assert.match(await p.locator('#use-price').innerText(),/90/);
+  await p.locator('#use-price').click();
+  assert.equal(await p.locator('#price').inputValue(),'90');
+  await p.locator('#services').selectOption('Cursor');
+  await p.locator('#plan').selectOption('Free');
+  assert.equal(await p.locator('#status').inputValue(),'inactive');
+  await save(p);
+  assert.equal(await p.locator('#active-count').innerText(),'1');
+  assert.equal(await p.locator('#monthly').innerText(),'$90.00');
+});
+
+async function comparisonBook(page) {
+  const base = {service:'Claude Code',plan:'Pro',status:'canceled',cycle:'monthly',price:1350,
+    currency:'USD',withdrawal:'14d',renewal:null,until:null,notes:'Private',via:'web'};
+  const rows = [
+    ['first','return@example.com','2022-01-03','2022-03-01'],
+    ['second','return@example.com','2026-01-02','2026-02-02'],
+    ['old','oldest@example.com','2024-06-11','2024-10-10'],
+    ['third','idle@example.com','2025-01-01',null,{until:'2025-08-03'}],
+    ['busy','busy@example.com','2021-01-03','2021-01-14'],
+    ['active','busy@example.com','2026-01-05',null,{status:'active',plan:'Max'}],
+    ['unrelated','oldest@example.com','2026-01-06',null,{service:'Codex',plan:'Plus',status:'active'}],
+    ['unknown','unknown@example.com','2025-03-12',null]
+  ];
+  const records = rows.map(([id,account,start,ended,extra])=>({...base,id,account,start,ended,...extra}));
+  await page.evaluate(data=>localStorage.setItem('daymark.book.v1',JSON.stringify({version:1,records:data})),records);
+  await page.reload();
+}
+
+test('Find email uses the latest service end, offers idle accounts, and opens a fresh draft',async t=>{
+  const p = await open(t,390);
+  await comparisonBook(p);
+  assert.equal(await p.getByRole('button',{name:'Find email',exact:true}).count(),1);
+  await p.locator('#find-email').click();
+  await p.locator('#find-service').selectOption('Claude Code');
+  const results = p.locator('#recommendations');
+  assert.deepEqual(await results.locator('.candidate-email').allInnerTexts(),
+    ['oldest@example.com','idle@example.com','return@example.com']);
+  assert.match(await results.innerText(),/Oct 10, 2024/);
+  assert.doesNotMatch(await results.innerText(),/unknown@|busy@|Mar 1, 2022/);
+  await p.locator('#idle-only').check();
+  assert.equal(await results.locator('.candidate-email').first().innerText(),'idle@example.com');
+  await p.locator('#idle-only').uncheck();
+  await p.locator('#use-email').click();
+  const field = name=>p.locator('#'+name).inputValue();
+  assert.equal(await field('account'),'oldest@example.com');
+  assert.equal(await field('services'),'Claude Code');
+  assert.equal(await field('plan'),'Pro');
+  assert.equal(await field('price'),'20');
+  assert.equal(await field('start'),'2026-03-26');
+  for(const name of ['ended','claimed','notes']) assert.equal(await field(name),'');
+  await save(p);
+  await p.reload();
+  await p.locator('#find-email').click();
+  await p.locator('#find-service').selectOption('Claude Code');
+  assert.equal(await results.locator('.candidate-email').first().innerText(),'idle@example.com');
+  await p.locator('#find-service').selectOption('GLM');
+  assert.equal(await results.locator('.candidate-email').count(),0);
+  await p.locator('#find-past').click();
+  assert.equal(await field('services'),'GLM');
+  assert.equal(await field('status'),'ended');
+  assert.equal(await field('account'),'');
+  await p.keyboard.press('Escape');
+  await p.locator('#privacy').click();
+  await p.locator('#find-email').click();
+  await p.locator('#find-service').selectOption('Claude Code');
+  assert.doesNotMatch(await p.locator('#panel').innerHTML(),/@example/);
+  await p.locator('#use-email').click();
+  await p.getByRole('heading',{name:'Show account details?'}).waitFor();
+  await p.locator('#reveal').click();
+  assert.equal(await field('account'),'idle@example.com');
+});
+
+test('filter on a service and end dates, order by each email’s last matching end and reset',async t=>{
+  const p = await open(t);
+  await comparisonBook(p);
+  await p.locator('#filters').click();
+  assert.equal(await p.locator('#filter-service').count(),1);
+  await p.locator('#filter-service').selectOption('Claude Code');
+  await p.locator('#sort').selectOption('end');
+  await p.locator('#end-from').fill('2026-02-02');
+  await p.locator('#end-to').fill('2024-10-10');
+  const apply = ()=>p.getByRole('button',{name:'Apply filters'}).click();
+  await apply();
+  assert.equal(await p.locator('#filter-form').isVisible(),true);
+  await p.locator('#end-from').fill('2024-10-10');
+  await p.locator('#end-to').fill('2026-02-02');
+  await apply();
+  const names = ()=>p.locator('#rows h2').allInnerTexts();
+  assert.deepEqual(await names(),['oldest@example.com','idle@example.com','return@example.com']);
+  assert.equal(await p.locator('#rows tr').count(),3);
+  assert.doesNotMatch(await p.locator('#rows').innerText(),/Codex|Mar 1, 2022/);
+  await p.locator('#filters').click();
+  await p.locator('#end-from').fill('2022-01-01');
+  await apply();
+  assert.deepEqual(await names(),['oldest@example.com','idle@example.com','return@example.com']);
+  await p.locator('#filters').click();
+  await p.locator('#direction').selectOption('-1');
+  await apply();
+  assert.deepEqual(await names(),['return@example.com','idle@example.com','oldest@example.com']);
+  await p.locator('[data-reset="range"]').click();
+  assert.equal((await names()).length,5);
+  assert.equal((await names()).at(-1),'unknown@example.com');
+  assert.doesNotMatch(await p.locator('#rows').innerText(),/Codex/);
+  await p.locator('#filters').click();
+  await p.locator('#clear-filter').click();
+  assert.equal((await names()).length,5);
+  assert.equal(await p.locator('#filter-tags button').count(),0);
+});
+
+test('selecting a paid tier after Free restores the active or ended form',async t=>{
+  const p = await open(t);
+  await p.locator('#add').click();
+  for (const status of ['active','ended']) {
+    await p.locator('#status').selectOption(status);
+    await p.locator('#plan').selectOption('Free');
+    assert.equal(await p.locator('#billing').isVisible(),false);
+    await p.locator('#plan').selectOption('Plus');
+    assert.equal(await p.locator('#status').inputValue(),status);
+    assert.equal(await p.locator('#price').inputValue(),'20');
+  }
+});
+
+test('legacy custom service, plan and prices survive opening and saving without assigning a store',async t=>{
+  const p = await open(t);
+  const old = {id:'custom',account:'first@example.com',plan:'Founders <beta>',service:'Studio + Docs',
+    status:'active',start:'2025-03-20',price:1599,cycle:'monthly',currency:'EUR',until:null,renewal:null,notes:'kept',withdrawal:'off'};
+  await p.evaluate(record=>localStorage.setItem('daymark.book.v1',JSON.stringify({version:1,records:[record]})),old);
+  await p.reload();
+  await p.locator('tr [data-edit]').click();
+  assert.equal(await p.locator('#custom-plan').inputValue(),old.plan);
+  assert.equal(await p.locator('#via').inputValue(),'');
+  await save(p);
+  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('daymark.book.v1')).records),[old]);
+  await p.locator('#add').click();
+  await p.locator('#services').selectOption(old.service);
+  await p.locator('#plan').selectOption(old.plan);
+  await p.locator('#via').selectOption('android');
+  await p.locator('#account').fill('new@example.com');
+  await save(p);
+  await p.reload();
+  assert.equal(await p.locator('#rows .service').filter({hasText:old.plan}).count(),2);
+});
+
+test('a price chosen for an unlisted store survives status changes and never silently changes currencies', async t=>{
+  const p = await open(t,390);
+  await p.locator('#add').click();
+  await p.locator('#account').fill('unsupported@example.com');
+  await p.locator('#services').selectOption('GLM');
+  await p.locator('#plan').selectOption('Pro');
+  await p.locator('#via').selectOption('android');
+  assert.equal(await p.locator('#price').inputValue(),'');
+  await p.locator('#use-price').click();
+  assert.equal(await p.locator('#price').inputValue(),'80');
+  await p.locator('#status').selectOption('ended');
+  assert.equal(await p.locator('#price').inputValue(),'80');
+  await p.locator('#currency').selectOption('RON');
+  assert.equal(await p.locator('#price').inputValue(),'');
+  assert.equal(await p.locator('#currency').inputValue(),'RON');
+  await p.locator('#use-price').filter({hasText:'USD'}).click();
+  assert.equal(await p.locator('#currency').inputValue(),'USD');
+  assert.equal(await p.locator('#price').inputValue(),'80');
 });

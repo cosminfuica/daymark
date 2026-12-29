@@ -52,6 +52,10 @@ Layout: Email overview - compare logins without losing access to each service ->
 
 Layout: Quick actions - offer one release target per available change -> cluster (https://github.com/changeroa/StyleGallery/blob/main/patterns/in-line-grouping/cluster.md); scroll owner: document; anti-patterns: tiny targets, hover-only actions or covering the source while picking it up.
 
+Layout: Service, plan and purchase controls - pair related choices and let the dialog grow for custom values -> stack (https://github.com/changeroa/StyleGallery/blob/main/patterns/stacking/stack.md). The editor owns scrolling. Keep form order when the columns wrap and keep the save action reachable.
+
+Layout: Find email and end date filters - put the service above a ranked list or optional dates -> stack (https://github.com/changeroa/StyleGallery/blob/main/patterns/stacking/stack.md). Each dialog owns scrolling. Wrap addresses in full and avoid horizontal scrolling or a nested results pane.
+
 ## 5. Components and behavior
 
 **Email accounts** groups services by login. Start with the login, active service count and the first and most recent signup for that email. Next show spend by currency and each service's status and dates. Third, update a single service or see earlier periods. Use [expanded accounts](docs/overview.png) for direct access. Keep the service names in a [compact view](docs/compact.png) when collapsed. Choose Add account for a new email or Add service beside the right email. Do not copy the same address into every visible detail row. The filter for inactive emails finds addresses with no active service. Service-level filters preserve the overall email summary.
@@ -63,6 +67,12 @@ Layout: Quick actions - offer one release target per available change -> cluster
 **Editor** saves an email on its own or a service under that email. Put the address first. Preselect an unused preset for a second service and allow a custom name. Keep the plan, price and currency, billing interval, start date, status, withdrawal period or specific date, and an optional billing anchor or access end. Show the resulting date beside the input. Additional fields allow earlier starts and claims. Protect unsaved edits and require confirmation to delete.
 
 **Past subscriptions** use the same editor. Show **Subscribed on** and **Ended on** together for an ended period. Keep the price and billing cycle available for historical reference. A history shortcut reuses the email. A service shortcut also reuses the selected service and plan. Both create separate records and leave the existing plan untouched.
+
+**Plan selection** keeps the email first, then the service and plan, then the status and purchase channel. Use the existing native Select and Input controls. Keep the selected service mark. Offer custom names and saved custom plans. Show a suggested price for the selected channel, currency and billing interval next to the editable amount. Save stores the actual price, currency and purchase channel for this entry. Custom prices survive later changes and the catalog never rewrites saved prices. Keep unsupported combinations editable. Exclude exchange rates, payment credentials, automatic purchases and plan marketing.
+
+**Find email** opens from the overview. Choose a service, see the recommended email with its last end date and elapsed time, then choose **Use email** to prepare a new entry. Rank the other eligible addresses below it using the same rule. An email with an older period and a recent return ranks by its most recent end. Exclude current access, scheduled periods and uncertain latest ends for that service. Offer to exclude emails busy with other services. Keep the date next to the address and allow the result to be checked in history. Do not rank emails with no known end as the oldest or change a subscription automatically.
+
+**Filters** follow the same dialog pattern. Select a service, optional inclusive end date range and order, then **Apply filters**. Show active choices above the accounts as removable buttons. For end date order compare the latest known end per matching email, with undated entries last. Filters keep the rest of the account summary intact.
 
 **Data and appearance** provide backup and recovery and a choice of system, light or dark. A first visit to the standalone file uses labeled, disposable examples. One action hides them. The first personal save starts a separate list.
 
@@ -85,6 +95,14 @@ Leave out sign-in, provider credentials, ads, fabricated spend trends, decorativ
 |Saved in this browser|Totals, accounts, calendar entries|Find, add, edit|Local only|Network sync|Action|
 |No match|Filter and search state|Reset|None|Lost entries|Change filter|
 |Editing|Pre-filled dates and live preview|Save or close|Calculate|Changing a provider|Save or discard|
+|Selecting a known plan|Supported list amount and the billing interval|Keep or edit|Read bundled catalog|Online pricing request|Selection changes or save|
+|Price missing or changed by hand|Editable value and any available suggestion|Type a price or use the suggested one|Local lookup|Silent currency conversion or overwriting an override|Choose a price or save|
+|Custom service or plan|Relevant name field|Fill the name|None|A hidden required input|Choose a preset or save|
+|Search for a new subscription|Service and the oldest qualifying latest end|Use email or change service|Rank current records|Stale recommendation after a sync|Open editor or dismiss|
+|No eligible email|Reason and way to add a record|Pick a different service or add an account|None|Invented end dates|New choice or dismiss|
+|Privacy on|Masked names and amounts|Confirm opening the editor|None|Raw address in recommendations or attributes|Explicit reveal or dismiss|
+|Date range reversed|Native date validation|Correct either date|None|A partial filter|Valid range or reset|
+|Service or dates filtered|Matching rows and removable choices|Change or clear filters|Derive list|Changed global spend or account ownership|Reset or edit filters|
 |Adding a past subscription|Two required dates and optional price|Enter a start and end on or before today|Validate the range|Another plan's claim, end date or renewal|Save or discard|
 |Past subscription saved|Ended row, history and calendar dates|Edit the entry or add another|Save a closed period|New renewal or recurring cost|Next action|
 |Saving|Values remain, repeat blocked|Wait|One write|Duplicate save|Settles or times out|
@@ -102,6 +120,8 @@ Leave out sign-in, provider credentials, ads, fabricated spend trends, decorativ
 |Quick update removes the current filtered row|Nearby control or Undo keeps visible focus|Undo or continue|None|Offscreen focused control|Undo restores the service or the next interaction continues|
 
 ## 6. Motion
+
+The [beui select](https://beui.dev/r/select/raw) keeps the control anchored and swaps the selected content. Use native menus with the existing focus ring. Animate the updated price and results for 180ms with the existing easing. Use a 120ms fade with reduced motion.
 
 The [beui swipeable list](https://beui.dev/r/swipeable-list/raw) keeps the action state local to one row, preserves page scrolling, and supplies a button path. Here a grip shows the targets after 6px of movement. A drop must land on a labeled action at least 24px from the starting point. The pointer label hides when the target highlights. The action panel and details use a short arrival or a fade with reduced motion.
 
@@ -125,6 +145,9 @@ For the table, use green #22a16f, amber #ce8619, and orange #ea692b for time rem
 
 |Observed problem|Design response|
 |---|---|
+|The original plan field required memorizing tier names and charges|Offer service-specific selections with an editable amount and explicit purchase channel|
+|An early ended period could hide a recent return to the same service|Rank each email once using its latest applicable end and check active and scheduled service access|
+|Adding a third toolbar action clipped the phone search field|Compact the filter button with an accessible label and leave room for the search text|
 |Reactivating while editing could discard dates or replace a known signup|Archive the corrected period and keep earlier deadlines and claims separate|
 |When a row stopped matching a filter, keyboard focus jumped above the viewport|Focus an adjacent service and bring the original control back on screen after Undo|
 |The original priority sort moved the selected email after a claim|Preserve order during quick actions and put deadline sorting in the withdrawal filter|

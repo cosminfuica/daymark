@@ -61,12 +61,34 @@ The original browser copy stays separate. Daymark never uploads it automatically
 
 Choose **Add account** and enter the address or login name. Select **Email only** if you have no services to add yet. The shared page starts empty. The standalone file shows examples until your first save or until you choose **Sample data ×**.
 
-Use **Add service** or **+** on an email to reuse that address. Choose Codex, Claude Code, Antigravity or **Other** for a custom service. The form suggests the next unused preset. Enter the signup date and, optionally, the price per billing cycle. **No subscription** keeps an unpaid login on the list. To use the same plan on a second address, choose **… → Add another account**.
+Use **Add service** or **+** on an email to reuse that address. The form suggests the next unused service. To use the same plan on a second address, choose **… → Add another account**.
+
+1. Select **Service** and **Plan**. The list includes Codex, Claude Code, Antigravity, Cursor, Kimi, GLM, ChatGPT, Gemini, GitHub Copilot and Perplexity. Choose **Other** to type a service or **Custom plan** to type a tier. Daymark remembers saved names.
+2. Set **Status** and **Purchased via**. Use **Google Play** for Android, **Apple App Store** for Apple purchases, or **Official website** for direct billing. Existing records without a store show **Not recorded**.
+3. Check **Subscribed on**, **Billing cycle** and **Currency**. A matching [published rate](PRICING.md) fills in the price for the whole billing cycle. You can change it. For an unlisted store rate, select a previous price or enter the amount from your receipt.
+4. Save the subscription. **Free** sets **No subscription** so a free login stays out of active plans and recurring spend.
 
 - **All**, **Active** and **Inactive** count email addresses. If even one service has access, the email is active. **Inactive** includes saved emails without services.
 - Each email shows its earliest recorded subscription, latest start, active service count and recurring monthly spend. Two plans for the same service count as one service. The banner counts individual plans. **Collapse all** keeps the service names and statuses in view.
 - **Filter** narrows the service rows. For example, **Inactive services** can show a canceled plan on an otherwise active email. The email summary still covers the whole account. The banner covers your whole list.
 - Addresses are grouped ignoring case and surrounding spaces. A plus alias stays separate. Never enter passwords, payment details or access tokens.
+
+## Choose an email for your next subscription
+
+1. Select **Find email** beside the filter on the overview.
+2. Choose a service such as **Claude Code**. Daymark compares each email’s most recent end date for that service and recommends the one that has gone longest without it.
+3. Check **Only emails with no active plans** to exclude addresses that still have access to another service.
+4. Select **Use email** or an alternative address. Review the prefilled subscription and save it after you buy. Daymark never purchases a subscription.
+
+Suppose one address last ended in October. Another ended in March and again in December. Daymark suggests the October address. The December return is the second address’s most recent end.
+
+Current access, scheduled subscriptions and an unknown latest end date exclude an email for that service. **Access until** includes the selected day. **End now** makes the account available immediately. Emails without a known end date stay out of the ranking. The recommendation uses your saved records, so record any changes you made with the provider.
+
+## Filter by end date
+
+Open **Filter** on the overview. On narrow screens use the sliders icon. Choose **Service** and set **Sort by** to **End date**, then choose **Oldest first** or **Newest first**. Use **Ended from** and **Ended through** to narrow the results. Both boundaries are inclusive.
+
+The filter can match a period saved by **Start today**. The email header shows the latest matching end. Undated emails sort last and drop out when a date range is set. Use **Find email** for a ranking that also excludes current access. Remove an active filter with its ×, or use **Reset** to clear the filters.
 
 ## Add a past subscription
 
