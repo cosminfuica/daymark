@@ -129,3 +129,16 @@ test('overlapping periods keep custom withdrawal dates and validate their indepe
     assert.throws(()=>decode([{...claimed,previous:[{...claimed.previous[0],...field}]}]));
   }
 });
+
+test('dated ended periods keep their own history, prices and reminders without changing active service totals',()=>{
+  const past = {...base,id:'old',status:'canceled',start:'2025-01-01',ended:'2025-03-02',price:1350};
+  const recent = {...past,id:'recent',start:'2026-03-13',ended:'2026-03-16'};
+  const records = decode(L.change(L.change([base],null,past),null,recent));
+  const [account] = L.accounts(records,day);
+  assert.deepEqual([account.first,account.latest,account.active,account.total],['2025-01-01',base.start,1,1]);
+  assert.deepEqual(account.stats,{active:1,open:2,unknown:0,costs:[{currency:'USD',annual:24000,monthly:2000}]});
+  assert.equal(L.describe(past,day).next,null);
+  assert.equal(L.describe(recent,day).open,true);
+  assert.throws(()=>L.change(records,null,{...past,id:'repeat'}),/already listed/);
+  assert.deepEqual(L.timeline(records).filter(e=>e.kind==='Ended').map(e=>e.date),[past.ended,recent.ended]);
+});

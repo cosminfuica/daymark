@@ -4,20 +4,20 @@ Use a fresh checkout for these checks. The browser tests use invented accounts a
 
 ## Automated tests
 
-Install Node.js 24 or newer. From the project root, run the 27 tests for dates, account history, storage, and the HTTP server.
+Install Node.js 24 or newer. From the project root, run the 28 tests for dates, account history, storage, and the HTTP server.
 
 ```sh
 node --test tests/*.test.cjs
 ```
 
-The other 23 tests use Google Chrome and the Playwright library. If you already have Playwright on the Node module path, skip the installation command.
+The other 27 tests use Google Chrome and the Playwright library. If you already have Playwright on the Node module path, skip the installation command.
 
 ```sh
 npm install --no-save --package-lock=false playwright
 node --test --test-concurrency=1 --test-timeout=45000 tests/browser.cjs tests/host-browser.cjs
 ```
 
-To run all 50 tests together, use the same setup and run this command.
+To run all 55 tests together, use the same setup and run this command.
 
 ```sh
 node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/browser.cjs tests/host-browser.cjs
@@ -31,6 +31,8 @@ node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/bro
 |[Standalone browser](tests/browser.cjs)|Account entry, dates, filters, pointer and emulated touch drag, keyboard navigation, Undo, privacy, calendar, and JSON backups.|
 |[Mac host](tests/host.test.cjs)|Durability across restarts, device ownership, private address selection, request validation, compression, and competing writes.|
 |[Shared browser](tests/host-browser.cjs)|Updates between two browsers, reconnecting with a draft, stale responses, concurrent edits, and importing a backup without restoring a record another device deleted during review.|
+
+The [past subscription](README.md#add-a-past-subscription) checks cover a new email, an email with no services, multiple completed periods, and a past period for a currently active service. They verify the date range, claim history, active counts, spend, renewals, privacy, reloads, backup import, and visibility in a second browser.
 
 ## Check a Mac installation
 

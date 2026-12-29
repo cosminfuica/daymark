@@ -68,6 +68,17 @@ Use **Add service** or **+** on an email to reuse that address. Choose Codex, Cl
 - **Filter** narrows the service rows. For example, **Inactive services** can show a canceled plan on an otherwise active email. The email summary still covers the whole account. The banner covers your whole list.
 - Addresses are grouped ignoring case and surrounding spaces. A plus alias stays separate. Never enter passwords, payment details or access tokens.
 
+## Add a past subscription
+
+1. For a new email, choose **Add account** and set **Status** to **Ended**. For an existing email, open its history and choose **Add past subscription**. The same shortcut in a service's **…** menu also fills in its service and plan.
+2. Enter **Subscribed on** and **Ended on**. Both dates can be today or earlier. The end must be on or after the start.
+3. Optionally enter the price for that period. If you already made a withdrawal claim, record its date under **Earlier dates and notes**.
+4. Choose **Save past subscription**.
+
+Each past period has its own editable entry, even if you currently pay for the same service on the same email. It appears in the history and calendar without changing active access, recurring spend or renewals. A recent signup can still have an open withdrawal reminder.
+
+Use **Canceled** with **Access until** when you stopped renewal but still have paid access. Leave that date blank if you do not know when access ended.
+
 ## Make a quick update
 
 Drag the six dots next to a service onto an action and release. On a collapsed email, drag the service itself. Tap the same control or press Enter to choose an action without dragging. Press Escape or release outside the targets to cancel. The **…** menu offers the same actions.
@@ -88,7 +99,7 @@ Select **Undo**, press **⌘Z** on Mac or press **Ctrl+Z** on Windows to reverse
 ## Check dates and costs
 
 - Select the history icon on an email to see recorded signups, endings and claims. **Latest start** means a new subscription period. Automatic renewals are estimates on the **Calendar**.
-- Select a service to edit it. Set **Subscribed on** to the start of the current or most recent period. Expand **Earlier dates** to backfill **First subscribed** or a claim date. For a canceled plan, enter **Ended on** if access has ended, or **Access until** if it continues. A plan marked **Ending** counts as active through that date.
+- Select a service to edit it. Set **Subscribed on** to the start of the period. Expand **Earlier dates** to backfill **First subscribed** or a claim date. A plan marked **Ending** counts as active through its **Access until** date.
 - **Withdrawal windows** shows open estimates in deadline order. The countdown uses your computer’s local date. A March 1 signup gives a March 15 reminder with **Ends today** on March 15. Renewals do not restart it. Use **Custom date** for a confirmed deadline or **Off** to disable tracking. Check [EU consumer guidance](https://europa.eu/youreurope/citizens/consumers/shopping/returns/) and your purchase terms for eligibility and deadlines.
 - Open **Calendar** to review events by month. On wider screens, choose a marked day to narrow the list. An earlier period opens the email history. A current entry opens its editor.
 - If billing follows a different schedule, set **First billing date after signup**. Daymark projects renewals from that date. A monthly plan billed on January 31 returns to March 31 after February.

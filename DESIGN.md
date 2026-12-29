@@ -60,7 +60,9 @@ Layout: Quick actions - offer one release target per available change -> cluster
 
 **Overview** has one primary action, Add account. Show ongoing costs, how many plans are active and how many withdrawal windows are open. Groups stay in entry order during quick updates. The withdrawal summary sorts open estimates by deadline. Each email shows its service names, plans, prices and intervals, statuses, first and latest starts, withdrawal dates, days left and renewal or end dates. Calendar events open the current record or the email's history for a past period.
 
-**Editor** saves an email on its own or a service under that email. Put the address first. Preselect an unused preset for a second service and allow a custom name. Keep the plan, price and currency, billing interval, start date, status, withdrawal period or specific date, and an optional billing anchor or access end. Show the resulting date beside the input. Additional fields allow earlier starts, claims and endings. Protect unsaved edits and require confirmation to delete.
+**Editor** saves an email on its own or a service under that email. Put the address first. Preselect an unused preset for a second service and allow a custom name. Keep the plan, price and currency, billing interval, start date, status, withdrawal period or specific date, and an optional billing anchor or access end. Show the resulting date beside the input. Additional fields allow earlier starts and claims. Protect unsaved edits and require confirmation to delete.
+
+**Past subscriptions** use the same editor. Show **Subscribed on** and **Ended on** together for an ended period. Keep the price and billing cycle available for historical reference. A history shortcut reuses the email. A service shortcut also reuses the selected service and plan. Both create separate records and leave the existing plan untouched.
 
 **Data and appearance** provide backup and recovery and a choice of system, light or dark. A first visit to the standalone file uses labeled, disposable examples. One action hides them. The first personal save starts a separate list.
 
@@ -83,6 +85,8 @@ Leave out sign-in, provider credentials, ads, fabricated spend trends, decorativ
 |Saved in this browser|Totals, accounts, calendar entries|Find, add, edit|Local only|Network sync|Action|
 |No match|Filter and search state|Reset|None|Lost entries|Change filter|
 |Editing|Pre-filled dates and live preview|Save or close|Calculate|Changing a provider|Save or discard|
+|Adding a past subscription|Two required dates and optional price|Enter a start and end on or before today|Validate the range|Another plan's claim, end date or renewal|Save or discard|
+|Past subscription saved|Ended row, history and calendar dates|Edit the entry or add another|Save a closed period|New renewal or recurring cost|Next action|
 |Saving|Values remain, repeat blocked|Wait|One write|Duplicate save|Settles or times out|
 |Invalid, stale or failed|Error and draft|Correct or reopen|None|Silent overwrite|Retry or dismiss|
 |Saved|Updated list, summary and dates|Inspect|Read back|Stale totals|Next action|

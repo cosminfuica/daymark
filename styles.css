@@ -636,6 +636,15 @@ dialog p, dialog span { overflow-wrap: anywhere; }
 fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
 legend { padding: 0; margin-bottom: 6px; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (min-width: 381px) {
+  #price-fields:has(#cycle-field) { grid-template-columns: 1.3fr 1.1fr 1fr; }
+}
+@media (min-width: 381px) and (max-width: 570px) {
+  #price-fields:has(#cycle-field) small { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #date-fields #ended-field { animation: arrive 180ms var(--ease); }
+}
 #edit-form > .field .title-row { margin: 0; }
 #only-label { font-weight: 460; font-size: var(--fine); min-height: 44px; cursor: pointer; }
 #email-only { width: 17px; min-height: 17px; height: 17px; accent-color: var(--solid); cursor: pointer; }
@@ -893,6 +902,7 @@ html:has(#receipt:not([hidden])) { scroll-padding-bottom: 116px; }
 html:has(#notice:not([hidden])) { scroll-padding-bottom: 84px; }
 .instructions { display: grid; gap: 12px; }
 .history-email { color: var(--muted); display: flex; gap: 8px; align-items: center; }
+#history-add { justify-self: start; }
 .timeline { list-style: none; padding: 0; margin: 0; }
 .timeline li { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding-block: 12px; }
 .timeline li + li { border-top: var(--hairline); }

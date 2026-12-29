@@ -1,4 +1,4 @@
-const {test,before,after} = require('node:test');
+const {test,after} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -8,10 +8,10 @@ const {chromium} = require('playwright');
 const {startServer} = require('../host/server.cjs');
 
 let browser;
-before(async()=>{browser=await chromium.launch({channel:'chrome'})});
-after(async()=>browser.close());
+after(()=>browser?.close());
 
 async function fixture(t) {
+  browser ??= await chromium.launch({channel:'chrome'});
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'daymark-browsers-'));
   const config = {file:path.join(dir,'book.sqlite'),port:0};
   let host = await startServer(config);
@@ -231,4 +231,32 @@ test('an import never restores a previously listed entry removed on another devi
   await b.reload();
   await b.getByRole('heading',{name:'new@example.com'}).waitFor();
   for(const p of [a,b]) assert.deepEqual(await p.locator('#rows h2').allInnerTexts(),['new@example.com']);
+});
+
+test('add a past subscription from an empty list and another from history on a second device', async t=>{
+  const {visit} = await fixture(t);
+  const a = await visit(), b = await visit(390);
+  const past = page=>page.getByRole('button',{name:'Add past subscription',exact:true});
+  assert.equal(await past(a).count(),1);
+  await past(a).click();
+  assert.equal(await a.locator('#status').inputValue(),'ended');
+  await a.locator('#account').fill('past@example.com');
+  await a.locator('#start').fill('2024-01-15');
+  await a.locator('#ended').fill('2024-03-05');
+  await save(a);
+  await b.getByRole('heading',{name:'past@example.com'}).waitFor();
+  await b.locator('[data-history]').click();
+  await past(b).click();
+  assert.equal(await b.locator('#account').inputValue(),'past@example.com');
+  assert.equal(await b.locator('#status').inputValue(),'ended');
+  await b.locator('#start').fill('2025-04-04');
+  await b.locator('#ended').fill('2025-04-20');
+  await save(b);
+  await a.locator('#rows tr').nth(1).waitFor();
+  assert.equal(await a.locator('#active-count').innerText(),'0');
+  assert.equal(await a.locator('#inactive-emails').innerText(),'1');
+  assert.equal(await a.locator('.service-count').innerText(),'1 inactive service');
+  await a.locator('[data-history]').click();
+  assert.deepEqual(await a.locator('.timeline time').allInnerTexts(),
+    ['Apr 20, 2025','Apr 4, 2025','Mar 5, 2024','Jan 15, 2024']);
 });

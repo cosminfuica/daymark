@@ -121,6 +121,7 @@
           <h2 id="empty-title"></h2>
           <p id="empty-message"></p>
           <button class="button" id="reset">Clear filters</button>
+          <button class="button" id="add-past" hidden><i data-icon="history"></i>Add past subscription</button>
           <button class="button" id="import-start" hidden><i data-icon="upload"></i>Import backup</button>
         </div>
       </section>
@@ -173,21 +174,25 @@
         <label class="field">Status
           <select id="status" name="status">
             <option value="active">Active</option>
+            <option value="ended">Ended</option>
             <option value="canceled">Canceled</option>
             <option value="inactive">No subscription</option>
           </select>
         </label>
       </div>
       <fieldset id="billing" class="stack">
-        <div class="columns">
+        <div class="columns" id="date-fields">
           <label class="field">Subscribed on
             <input id="start" type="date" name="start" required min="1900-01-01" max="2199-12-31">
+          </label>
+          <label class="field" id="ended-field" hidden>Ended on
+            <input type="date" id="ended" name="ended" required disabled>
           </label>
           <label id="cycle-field" class="field">Billing cycle
             <select id="cycle" name="cycle"></select>
           </label>
         </div>
-        <div class="columns">
+        <div class="columns" id="price-fields">
           <label class="field"><span>Price <small>Optional</small></span>
             <input name="price" id="price" inputmode="decimal" placeholder="0.00" maxlength="10">
           </label>
@@ -203,7 +208,7 @@
               <option value="off">Off</option>
             </select>
           </label>
-          <div class="field" id="estimate"><span>Estimated end</span><output id="end-preview" for="start"></output></div>
+          <div class="field" id="estimate"><span>Estimated deadline</span><output id="end-preview" for="start"></output></div>
           <label class="field" id="custom-field" hidden>Withdrawal deadline
             <input type="date" id="custom" name="custom" max="2199-12-31" required>
           </label>
@@ -211,7 +216,7 @@
         <p id="estimate-note" class="note">Check eligibility and non-working days. <a href="https://europa.eu/youreurope/citizens/consumers/shopping/returns/" target="_blank" rel="noopener noreferrer">EU guidance</a></p>
         <label class="field" id="until-field" hidden><span>Access until <small>Optional</small></span>
           <input type="date" id="until" name="until" max="2199-12-31">
-          <small>Leave blank if access has ended. Changing the status here does not cancel billing with the provider.</small>
+          <small>Choose Ended to record a past end date. Leave this blank for an unknown date. Daymark does not cancel billing with the provider.</small>
         </label>
       </fieldset>
       <details id="more-fields">
@@ -224,9 +229,6 @@
           <label class="field" id="claimed-field"><span>Withdrawal claimed on <small>Optional</small></span>
             <input type="date" id="claimed" name="claimed">
             <small id="claim-hint">The claim closes the reminder. Clear the claim date to turn tracking off.</small>
-          </label>
-          <label class="field" id="ended-field"><span>Ended on <small>Optional</small></span>
-            <input type="date" id="ended" name="ended">
           </label>
           <label class="field" id="renewal-field"><span>First billing date after signup <small>Optional</small></span>
             <input type="date" id="renewal" name="renewal" max="2199-12-31">
