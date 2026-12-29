@@ -77,6 +77,7 @@ test('only app files and same-origin versioned saves are accepted',async t=>{
   const url = server.localURL;
   assert.match(await (await fetch(url)).text(),/Daymark/);
   assert.match((await fetch(url+'/assets/daymark.svg')).headers.get('content-type'),/svg/);
+  assert.equal(await (await fetch(url+'/catalog.js')).text(),fs.readFileSync(require.resolve('../catalog.js'),'utf8'));
   for(const name of ['book.sqlite','host/server.cjs','tests/host.test.cjs','.checks/','README.md','assets/../host/server.cjs']){
     assert.equal((await fetch(url+'/'+name)).status,404);
   }

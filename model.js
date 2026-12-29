@@ -1,6 +1,6 @@
 'use strict';
 
-const Ledger = (() => {
+const Ledger = (catalog => {
   const day = 86400000;
   const cycles = {
     monthly: { label: 'Monthly', unit: 'mo', perYear: 12 },
@@ -8,7 +8,7 @@ const Ledger = (() => {
     quarterly: { label: 'Quarterly', unit: 'qtr', perYear: 4 },
     weekly: { label: 'Weekly', unit: 'wk', perYear: 52 }
   };
-  const currencies = ['USD', 'EUR', 'RON', 'GBP', 'CAD', 'AUD', 'CHF', 'PLN', 'INR', 'BRL', 'SEK'];
+  const currencies = ['USD', 'EUR', 'RON', 'GBP', 'CAD', 'AUD', 'CHF', 'PLN', 'INR', 'BRL', 'SEK', 'CNY'];
 
   function today(now = new Date()) {
     return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
@@ -107,7 +107,7 @@ const Ledger = (() => {
       const services = new Set(), active = new Set(), dates = [];
       for (const r of group.records) {
         if (!r.service) continue;
-        const name = r.service.trim().toLowerCase();
+        const name = catalog.serviceKey(r.service);
         services.add(name);
         if (describe(r, on).access) active.add(name);
         for (const period of [...(r.previous || []), r]) {
@@ -120,12 +120,49 @@ const Ledger = (() => {
     });
   }
 
+  function endedOn(period, on) {
+    if (period.ended && period.ended <= on) return period.ended;
+    return period.until && period.until < on ? period.until : null;
+  }
+
+  function lastEnd(record, on, from, to) {
+    let latest = null;
+    for (const period of [...(record.previous || []), record]) {
+      const end = endedOn(period,on);
+      if (!end || (from && end < from) || (to && end > to)) continue;
+      if (!latest || end > latest) latest = end;
+    }
+    return latest;
+  }
+
+  function recommend(records, service, on, idleOnly = false) {
+    const wanted = catalog.serviceKey(service);
+    const choices = [];
+    accounts(records,on).forEach(({key,email,records,active},index) => {
+      if (idleOnly && active) return;
+      let latest = null, lastStart = '', unknown = '';
+      for (const record of records) {
+        if (!record.start || catalog.serviceKey(record.service) !== wanted) continue;
+        if (record.status === 'active' || record.start > on || record.until >= on || record.ended > on) return;
+        const end = endedOn(record,on);
+        if (!end) {
+          if (record.start > unknown) unknown = record.start;
+          continue;
+        }
+        if (record.start > lastStart) lastStart = record.start;
+        if (!latest || end > latest.end) latest = {key,email,index,record,end,active};
+      }
+      if (latest && unknown < lastStart) choices.push(latest);
+    });
+    return choices.sort((a,b) => a.end.localeCompare(b.end) || a.key.localeCompare(b.key));
+  }
+
   function timeline(records) {
     const result = [];
     for (const record of records) {
       for (const p of [...(record.previous || []), record]) {
         const add = (date, kind) => {
-          if (date) result.push({record,date,kind,plan:p.plan,past:p !== record,
+          if (date) result.push({record,date,kind,plan:p.plan,via:p.via,past:p !== record,
             deadline:kind === 'Subscribed' && !p.claimed ? withdrawalEnd(p) : null});
         };
         add(p.start, 'Subscribed');
@@ -173,8 +210,10 @@ const Ledger = (() => {
         if (record.start && record.start <= on) {
           const period = {start:record.start, plan:record.plan, ended:record.ended || null,
             until:record.until, claimed:record.claimed || null, withdrawal:record.withdrawal};
+          if (record.via) period.via = record.via;
           updated.previous = [...(record.previous || []), period];
         }
+        if (record.status === 'inactive' && catalog.plan(record.service,record.plan)?.free) updated.plan = '';
         updated.status = 'active';
         updated.start = on;
         updated.withdrawal = record.status !== 'inactive' && record.withdrawal === 'off' ? 'off' : '14d';
@@ -236,12 +275,13 @@ const Ledger = (() => {
   }
 
   function checkRecord(r) {
+    const channel = value => value === undefined || typeof value === 'string' && Object.hasOwn(catalog.channels,value);
     const text = (value, limit, required = false) => typeof value === 'string' &&
       value.length <= limit && (!required || value.trim().length > 0);
     if (!r || typeof r.id !== 'string' || !/^[\w-]{1,64}$/.test(r.id) ||
         !(r.service === '' && r.status === 'inactive' && !r.plan || text(r.service, 80, true)) ||
         !text(r.account, 180, true) ||
-        !text(r.plan, 80) || !text(r.notes, 1000) ||
+        !text(r.plan, 80) || !text(r.notes, 1000) || !channel(r.via) ||
         !['active', 'canceled', 'inactive'].includes(r.status) ||
         !Object.hasOwn(cycles, r.cycle) || typeof r.cycle !== 'string' ||
         !currencies.includes(r.currency) ||
@@ -253,7 +293,7 @@ const Ledger = (() => {
       let next = r.start;
       for (let i = r.previous.length - 1; i >= 0; i--) {
         const period = r.previous[i];
-        if (!validDate(period?.start) || period.start > next || !text(period.plan,80) ||
+        if (!validDate(period?.start) || period.start > next || !text(period.plan,80) || !channel(period.via) ||
             (period.ended && period.until) || [period.ended, period.until].some(
               d => d != null && (!validDate(d) || d < period.start || d > next))) {
           throw new Error('Check the dates of earlier subscriptions.');
@@ -360,12 +400,13 @@ const Ledger = (() => {
       ['GitHub Copilot', 'studio@example.com', 'Pro', 89, 10000, 'active', 'yearly']
     ].map(([service, account, plan, days, price, status = 'active', cycle = 'monthly'], i) => ({
       id: 'sample-' + i, service, account, plan, status, cycle, price, currency: 'USD',
-      start: shift(on, -days), withdrawal: '14d', renewal: null, until: null, notes: ''
+      start: shift(on, -days), withdrawal: '14d', renewal: null, until: null, notes: '',
+      ...(status === 'canceled' ? {ended:shift(on,-16)} : {})
     }));
   }
 
   return { cycles, currencies, today, shift, distance, addMonths, nextRenewal, describe, summarize,
-    accountKey, accounts, actions, apply, timeline, events, priceCents, parseBackup, merge, change, samples };
-})();
+    accountKey, accounts, lastEnd, recommend, actions, apply, timeline, events, priceCents, parseBackup, merge, change, samples };
+})(typeof module === 'undefined' ? Catalog : require('./catalog.js'));
 
 if (typeof module !== 'undefined') module.exports = Ledger;
