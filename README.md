@@ -87,7 +87,7 @@ Current access, scheduled subscriptions, a reported suspension and an unknown la
 ## Flag a suspended login
 
 - On a saved service, choose **… → Mark suspended** and confirm the email and service. If you have no subscription to record, choose **Add account** or **Add service**, select the service and set **Status → Suspended**.
-- The email keeps a warning even when collapsed or after you delete the last plan. **Filter → Show → Suspended logins** finds all reports. **Find email** lists affected logins separately and skips them when choosing an address.
+- The email keeps a warning even when collapsed or after you delete the last plan. **Filter → Show → Suspended logins** finds all reports. **Find email** lists affected logins separately. The email suggestions in an active subscription form also skip suspended logins for the selected service.
 - Daymark warns you in the editor and blocks new starts, scheduled subscriptions and resumed renewals for that login. You can still add ended periods, update existing billing, stop renewal, end a plan or record a withdrawal claim.
 - Once you can use the service again, select the warning and confirm **Clear suspension**. You can also clear it in the editor without losing the draft. Clearing a report never starts a plan.
 

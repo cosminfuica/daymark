@@ -324,7 +324,7 @@ function updateSummary() {
 }
 
 function render(animate = false) {
-  quick.close();
+  quick.close($('action-dock').contains(document.activeElement));
   const calendar = location.hash === '#calendar';
   $('demo').hidden = !view.demo;
   $('storage-label').textContent = StorageBook.shared ? 'Mac mini and backups' : view.demo ? 'Storage and backups' : 'Stored in this browser';
@@ -341,12 +341,16 @@ function render(animate = false) {
   updateSummary();
   if (calendar) updateCalendar();
   else updateList(animate);
-  if ($('editor').open) refreshSuspension();
+  if ($('editor').open) {
+    refreshEmailChoices();
+    refreshSuspension();
+  }
   refreshFinder();
 }
 
 function showRecords(records, animate = false) {
   $('loading').hidden = true;
+  $('notice').hidden = true;
   quick.dismiss();
   view.demo = records === null;
   view.records = records ?? Ledger.samples(view.day);
@@ -691,7 +695,16 @@ function toggleField(name, visible) {
   $(name).querySelector('input').disabled = !visible;
 }
 
+function refreshEmailChoices() {
+  const service = !$('email-only').checked && ['active','canceled'].includes($('status').value) && serviceName();
+  const groups = view.demo || view.private ? [] : Ledger.accounts(view.records,view.day);
+  $('known-emails').innerHTML = groups
+    .filter(group=>!service || !Ledger.suspension(group.suspensions,{account:group.email,service}))
+    .map(group=>choiceMarkup(group.email)).join('');
+}
+
 function refreshSuspension() {
+  const focused = document.activeElement;
   const box = $('suspension-warning');
   const status = $('status').value;
   const login = {account:$('account').value,service:serviceName()};
@@ -714,6 +727,8 @@ function refreshSuspension() {
   const text = box.querySelector('span');
   const content = box.hidden ? '' : `<strong>${escapeHTML(message)}</strong>${help}`;
   if (text.innerHTML !== content) text.innerHTML = content;
+  if (focused === $('save') && $('save').disabled && !saving) $('account').focus();
+  if (focused === $('clear-login') && $('clear-login').hidden) $('status').focus();
 }
 
 function refreshEditor() {
@@ -809,8 +824,6 @@ function openEditor(source, mode) {
   $('edit-error').textContent = '';
   $('email-only').checked = Boolean(record && !record.service);
   $('only-label').hidden = Boolean(record?.service || sameEmail || past || suggested);
-  const known = view.demo || view.private ? [] : [...new Set(view.records.map(r => r.account))];
-  $('known-emails').innerHTML = known.map(email => choiceMarkup(email)).join('');
   const taken = sameEmail ? view.records.filter(r => Ledger.accountKey(r.account) === Ledger.accountKey(source.account)).map(r => Catalog.serviceKey(r.service)) : [];
   const template = past || suggested ? source : record;
   const preset = template?.service || presets.find(name => !taken.includes(Catalog.serviceKey(name))) || 'Codex';
@@ -847,6 +860,7 @@ function openEditor(source, mode) {
   $('claimed').value = another ? '' : record?.claimed || '';
   $('ended').value = another ? '' : record?.ended || '';
   $('more-fields').open = Boolean($('notes').value || $('renewal').value || $('claimed').value || $('initial').value);
+  refreshEmailChoices();
   refreshEditor();
   updatePrice(!record);
   initialDraft = draft();
@@ -949,6 +963,7 @@ form.addEventListener('input', event => {
   if (event.target === $('status') && editing && Ledger.describe(editing,view.day).state === 'Canceled') {
     changePeriod();
   }
+  if (productChanged || field === 'status' || field === 'email-only') refreshEmailChoices();
   refreshEditor();
   if (productChanged || ['cycle','currency','via'].includes(field)) updatePrice(true);
   if (field === 'price' || field === 'status') updatePrice(false);
@@ -1208,8 +1223,16 @@ $('find-email').onclick = () => {
 function refreshFinder() {
   const panel = $('recommendations');
   if (!panel || !$('panel').open) return;
+  function displayResults(html) {
+    const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+    panel.innerHTML = html;
+    if (!focused) return;
+    const id = focused.dataset.candidate;
+    const replacement = id ? panel.querySelector(`[data-candidate="${id}"]`) : $(focused.id);
+    (replacement || $('find-service')).focus();
+  }
   if (StorageBook.shared && !$('sync-warning').hidden) {
-    panel.innerHTML = '<p class="note">Reconnect to the Mac mini to check the latest end dates.</p>';
+    displayResults('<p class="note">Reconnect to the Mac mini to check the latest end dates.</p>');
     return;
   }
   const service = $('find-service').value;
@@ -1220,7 +1243,6 @@ function refreshFinder() {
       [escapeHTML(accountTitle({...group,index}))] : []);
   const warning = excluded.length ? `<div class="suspension-note">${icon('ban')}<span>
     <strong>Suspended · excluded from suggestions</strong>${excluded.join('<br>')}</span></div>` : '';
-  const focused = document.activeElement.dataset.candidate;
   const rule = 'Sorted by last end date. Active and scheduled plans for this service are excluded.';
   if (!choices.length) {
     const hasEnd = view.records.some(r=>Catalog.serviceKey(r.service) === Catalog.serviceKey(service) && Ledger.lastEnd(r,view.day));
@@ -1228,14 +1250,14 @@ function refreshFinder() {
       !hasEnd ? 'No past end dates recorded for this service.' :
       idleOnly ? 'No idle email qualifies. Try including emails with other active plans.' :
       'These emails still have access, a scheduled plan or an unknown last end date.';
-    panel.innerHTML = `<div class="stack">
+    displayResults(`<div class="stack">
       <strong>No matching email</strong>
       ${warning}
       <p class="note">${reason}</p>
       <div class="actions">
         <button id="find-past" class="button">Add past subscription</button>
         <button id="find-new" class="button primary">${icon('plus')}Add subscription</button>
-      </div></div>`;
+      </div></div>`);
     $('find-new').onclick = () => openEditor({service},'suggested');
     $('find-past').onclick = () => openEditor({service},'past');
     return;
@@ -1250,7 +1272,7 @@ function refreshFinder() {
   }
   const option = choice => `<button type="button" class="alternative" data-candidate="${choice.record.id}">
     <span>${name(choice)}${when(choice)}</span>${icon('arrow-right')}</button>`;
-  panel.innerHTML = `<div class="pick stack">
+  displayResults(`<div class="pick stack">
       <div class="chosen">
         <span class="pair">${icon('circle-check')}${view.demo ? 'Sample recommendation' : 'Recommended'}</span>
         ${name(best)}${when(best)}
@@ -1259,7 +1281,7 @@ function refreshFinder() {
       ${warning}
       <p class="note">${rule}</p>
       ${others.length ? `<div class="alternatives">${others.map(option).join('')}</div>` : ''}
-    </div>`;
+    </div>`);
   panel.onclick = event => {
     const button = event.target.closest('[data-candidate]');
     if (!button) return;
@@ -1267,7 +1289,6 @@ function refreshFinder() {
     const {plan,cycle,currency,via} = choice.record;
     edit({account:choice.email,service,plan,cycle,currency,via,idleOnly,end:choice.end},'suggested');
   };
-  if (focused) (panel.querySelector(`[data-candidate="${focused}"]`) || $('find-service')).focus({preventScroll:true});
 }
 
 $('filters').onclick = () => {

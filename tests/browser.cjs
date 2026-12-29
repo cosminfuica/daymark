@@ -1254,3 +1254,73 @@ test('two suspensions on one email can be cleared separately, even with no avail
   await choose(p,row.locator('[data-grab]'),'start');
   assert.equal(await p.locator('#active-count').innerText(),'1');
 });
+
+test('sync keeps focus on a useful control and removes suspended addresses from active suggestions', async t=>{
+  const p = await open(t,390,{reducedMotion:'reduce'});
+  const email = 'picked@example.com';
+  await add(p,email);
+  await choose(p,p.locator('[data-grab]'),'end');
+  const other = await p.context().newPage();
+  other.setDefaultTimeout(4500);
+  await other.goto(url);
+  const mark = async ()=>{
+    await reportSuspension(other,other.locator('#rows tr'));
+    await p.locator('[data-suspension]').waitFor();
+  };
+  const clear = async ()=>{
+    await other.locator('[data-suspension]').click();
+    await other.locator('#accept').click();
+    await p.locator('[data-suspension]').waitFor({state:'detached'});
+  };
+  const choices = ()=>p.locator('#account').evaluate(el=>Array.from(el.list.options,o=>o.value));
+  const focus = ()=>p.evaluate(()=>document.activeElement.id);
+  await p.locator('#find-email').click();
+  await p.locator('#use-email').focus();
+  await mark();
+  assert.equal(await focus(),'find-service');
+  await p.locator('#find-new').click();
+  assert.deepEqual(await choices(),[]);
+  await p.locator('#services').selectOption('Cursor');
+  assert.deepEqual(await choices(),[email]);
+  await p.locator('#services').selectOption('');
+  await p.locator('#service').fill('OpenAI Codex');
+  assert.deepEqual(await choices(),[]);
+  await p.locator('#status').selectOption('ended');
+  assert.deepEqual(await choices(),[email]);
+  await p.locator('#status').selectOption('active');
+  await p.locator('#account').fill(email);
+  await p.locator('#clear-login').focus();
+  await clear();
+  assert.equal(await focus(),'status');
+  assert.deepEqual(await choices(),[email]);
+  await p.locator('#save').focus();
+  await mark();
+  assert.equal(await focus(),'account');
+  assert.deepEqual(await choices(),[]);
+  assert.equal(await p.locator('#account').inputValue(),email);
+  await p.keyboard.press('Escape');
+  await p.locator('#accept').click();
+  await clear();
+  await p.locator('[data-grab]').click();
+  await p.locator('#action-dock [data-quick=start]').focus();
+  await mark();
+  assert.equal(await p.locator('[data-grab]:focus').count(),1);
+});
+
+test('clearing inside the editor never leaves an obsolete suspension notice over a restored login', async t=>{
+  const p = await open(t,390,{reducedMotion:'reduce'});
+  await add(p,'restored@example.com');
+  const row = p.locator('#rows tr');
+  await choose(p,row.locator('[data-grab]'),'end');
+  await reportSuspension(p,row);
+  await p.locator('#notice').filter({hasText:'Login marked suspended'}).waitFor();
+  await p.locator('#find-email').click();
+  await p.locator('#find-new').click();
+  await p.locator('#account').fill('restored@example.com');
+  await p.locator('#clear-login').click();
+  await p.locator('#accept').click();
+  await save(p);
+  assert.equal(await p.locator('#active-count').innerText(),'1');
+  assert.equal(await p.locator('[data-suspension]').count(),0);
+  assert.equal(await p.locator('#notice:visible').filter({hasText:/suspended/i}).count(),0);
+});
