@@ -1,0 +1,7 @@
+#!/bin/zsh -f
+set -eu
+runtime="$HOME/.local/share/mise/installs/node/lts/bin/node"
+if [[ ! -x "$runtime" ]]; then
+  runtime="$(command -v node)" || { echo "Daymark needs Node.js 24 or newer." >&2; exit 1; }
+fi
+exec "$runtime" "${0:A:h}/host/command.cjs" "$@"

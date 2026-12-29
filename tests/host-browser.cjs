@@ -1,0 +1,234 @@
+const {test,before,after} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {chromium} = require('playwright');
+const {startServer} = require('../host/server.cjs');
+
+let browser;
+before(async()=>{browser=await chromium.launch({channel:'chrome'})});
+after(async()=>browser.close());
+
+async function fixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'daymark-browsers-'));
+  const config = {file:path.join(dir,'book.sqlite'),port:0};
+  let host = await startServer(config);
+  const url = host.localURL;
+  config.port = Number(new URL(url).port);
+  const errors = [];
+  const devices = [];
+  async function visit(width=1440, source=url) {
+    const page = await browser.newPage({viewport:{width,height:width<600?844:920},timezoneId:'Europe/Bucharest'});
+    page.setDefaultTimeout(7500);
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('request',req=>{
+      if(!req.url().startsWith(url+'/') && !req.url().startsWith('file:')) errors.push(req.url());
+    });
+    devices.push(page);
+    await page.goto(source);
+    await page.locator('#dashboard').waitFor();
+    return page;
+  }
+  t.after(async()=>{
+    await Promise.all(devices.map(p=>p.context().close()));
+    await host.close();
+    fs.rmSync(dir,{recursive:true,force:true});
+    assert.deepEqual(errors,[]);
+  });
+  return {visit,url,stop:()=>host.close(),restart:async()=>{host=await startServer(config)}};
+}
+
+async function start(page,email) {
+  await page.locator('#add').click();
+  await page.locator('#account').fill(email);
+}
+
+async function save(page) {
+  await page.locator('#save').click();
+  await page.locator('#editor[open]').waitFor({state:'detached'});
+}
+
+test('two devices share additions, quick changes, Undo, and removals without keeping a browser copy',async t=>{
+  const {visit} = await fixture(t);
+  const a = await visit(), b = await visit(390);
+  assert.equal(await a.locator('#demo').isVisible(),false);
+  assert.equal(await a.locator('#rows article').count(),0);
+  await start(a,'shared@example.com');
+  await a.locator('#price').fill('12');
+  await save(a);
+  await b.getByRole('heading',{name:'shared@example.com'}).waitFor();
+  await b.locator('[data-add-service]').click();
+  assert.equal(await b.locator('#account').inputValue(),'shared@example.com');
+  await b.locator('#price').fill('20');
+  await save(b);
+  await a.locator('#rows').getByText('2 of 2 services active').waitFor();
+  assert.equal(await a.locator('#monthly').innerText(),'$32.00');
+  const codex = a.locator('tr').filter({hasText:'Codex'});
+  await codex.locator('[data-grab]').click();
+  await a.locator('#action-dock [data-quick=end]').click();
+  await b.locator('.status.canceled').waitFor();
+  assert.equal(await b.locator('#active-count').innerText(),'1');
+  await a.locator('#undo').click();
+  await b.locator('#rows').getByText('2 of 2 services active').waitFor();
+  await b.locator('tr').filter({hasText:'Codex'}).locator('[data-options]').click();
+  await b.locator('#remove').click();
+  await b.locator('#accept').click();
+  await a.locator('#rows').getByText('1 active service').waitFor();
+  assert.equal(await a.locator('#monthly').innerText(),'$20.00');
+  assert.equal(await b.evaluate(()=>localStorage.getItem('daymark.book.v1')),null);
+  await a.reload();
+  await a.locator('tr').filter({hasText:'Claude Code'}).waitFor();
+});
+
+test('overlapping saves keep independent entries and reject conflicting drafts',async t=>{
+  const {visit} = await fixture(t);
+  const a = await visit(), b = await visit(390);
+  await Promise.all([start(a,'one@example.com'),start(b,'two@example.com')]);
+  let releases;
+  const gate = new Promise(resolve=>{releases=resolve});
+  let waiting=0;
+  const collide = async route=>{
+    if (route.request().method()==='PUT' && ++waiting<=2) {
+      if(waiting===2) releases();
+      await gate;
+    }
+    await route.continue();
+  };
+  await Promise.all([a.route('**/api/book',collide),b.route('**/api/book',collide)]);
+  await Promise.all([save(a),save(b)]);
+  assert.equal(waiting,3);
+  await Promise.all([a,b].map(p=>p.locator('article').nth(1).waitFor()));
+  const edit = p=>p.locator('article').filter({hasText:'one@example.com'}).locator('[data-edit]').click();
+  await Promise.all([edit(a),edit(b)]);
+  await a.locator('#plan').fill('Confirmed');
+  await b.locator('#plan').fill('Draft on phone');
+  await save(a);
+  await b.locator('#save').click();
+  await b.locator('#edit-error').filter({hasText:'changed'}).waitFor();
+  assert.equal(await b.locator('#plan').inputValue(),'Draft on phone');
+  await b.keyboard.press('Escape');
+  await b.locator('#accept').click();
+  await b.locator('#rows').getByText('Confirmed').waitFor();
+  assert.equal(await b.locator('article').count(),2);
+});
+
+test('a stopped host never swaps in samples or acknowledges a failed save, reconnect retains the draft',async t=>{
+  const {visit,stop,restart} = await fixture(t);
+  const p = await visit(390);
+  await start(p,'durable@example.com');
+  await save(p);
+  await p.locator('[data-edit]').click();
+  await p.locator('#plan').fill('Keep until reconnected');
+  await stop();
+  await p.locator('#save').click();
+  await p.locator('#edit-error').filter({hasText:/connect|reach|offline/i}).waitFor();
+  assert.equal(await p.locator('#plan').inputValue(),'Keep until reconnected');
+  assert.equal(await p.locator('#demo').isVisible(),false);
+  await p.locator('#sync-warning').waitFor();
+  await restart();
+  await p.locator('#sync-warning').waitFor({state:'hidden'});
+  await save(p);
+  await p.reload();
+  await p.locator('#rows').getByText('Keep until reconnected').waitFor();
+});
+
+test('local export and opt-in hosted import keep records, claims and earlier starts',async t=>{
+  const {visit} = await fixture(t);
+  const local = await visit(1440,pathToFileURL(require.resolve('../index.html')).href);
+  await start(local,'migrated@example.com');
+  await local.locator('#more-fields summary').click();
+  await local.locator('#initial').fill('2025-01-03');
+  await save(local);
+  await local.locator('[data-grab]').click();
+  await local.locator('#action-dock [data-quick=claim]').click();
+  await local.locator('#receipt').waitFor();
+  await local.locator('#preferences').click();
+  const [backup] = await Promise.all([local.waitForEvent('download'),local.locator('#export').click()]);
+  const source = JSON.parse(fs.readFileSync(await backup.path()));
+  const shared = await visit();
+  const [chooser]=await Promise.all([shared.waitForEvent('filechooser'),shared.locator('#import-start').click()]);
+  await chooser.setFiles(await backup.path());
+  await shared.locator('#merge').click();
+  await shared.getByRole('heading',{name:'migrated@example.com'}).waitFor();
+  await shared.locator('#preferences').click();
+  const [copy]=await Promise.all([shared.waitForEvent('download'),shared.locator('#export').click()]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(await copy.path())),source);
+  await local.reload();
+  assert.deepEqual(await local.evaluate(()=>JSON.parse(localStorage.getItem('daymark.book.v1'))),source);
+});
+
+
+test('a failed first read never shows sample data and retry recovers an empty shared book',async t=>{
+  const {visit} = await fixture(t);
+  const p = await visit();
+  await p.route('**/api/book', route=>route.fulfill({status:503,body:'Unavailable'}));
+  await p.reload();
+  await p.getByText('Subscriptions unavailable').waitFor();
+  assert.equal(await p.locator('#dashboard').isVisible(),false);
+  assert.equal(await p.locator('#rows article').count(),0);
+  await p.unroute('**/api/book');
+  await p.locator('#retry').click();
+  await p.getByText('No subscriptions yet').waitFor();
+  assert.equal(await p.locator('#demo').isVisible(),false);
+  assert.equal(await p.locator('#connection').innerText(),'Mac mini');
+});
+
+test('a background read completing late cannot replace a newer acknowledged edit',async t=>{
+  const {visit} = await fixture(t);
+  const p = await visit();
+  let reading,release,done;
+  const gotOldData = new Promise(resolve=>{reading=resolve});
+  const gate = new Promise(resolve=>{release=resolve});
+  const complete = new Promise(resolve=>{done=resolve});
+  let captured = false;
+  await p.route('**/api/book',async route=>{
+    if (captured || !route.request().headers()['if-none-match']) return route.continue();
+    captured = true;
+    const response = await route.fetch({headers:{'if-none-match':'"earlier"'}});
+    assert.equal(response.status(),200);
+    reading();
+    await gate;
+    await route.fulfill({response});
+    done();
+  });
+  await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await gotOldData;
+  try {
+    await start(p,'fresh@example.com');
+    await save(p);
+    await p.getByRole('heading',{name:'fresh@example.com'}).waitFor();
+  } finally {release()}
+  await complete;
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.equal(await p.locator('#rows h2').innerText(),'fresh@example.com');
+  await p.reload();
+  await p.getByRole('heading',{name:'fresh@example.com'}).waitFor();
+});
+
+
+test('an import never restores a previously listed entry removed on another device during preview', async t=>{
+  const {visit} = await fixture(t);
+  const a = await visit(), b = await visit(390);
+  await start(a,'removed@example.com');
+  await save(a);
+  await b.getByRole('heading',{name:'removed@example.com'}).waitFor();
+  await a.locator('#preferences').click();
+  const [backup]=await Promise.all([a.waitForEvent('download'),a.locator('#export').click()]);
+  const data = JSON.parse(fs.readFileSync(await backup.path()));
+  data.records.push({...data.records[0],id:'another',account:'new@example.com'});
+  await a.locator('#backup-file').setInputFiles({
+    name:'older.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))
+  });
+  await a.locator('#file-result').filter({hasText:'1 new entry. 1 already listed.'}).waitFor();
+  await b.locator('[data-options]').click();
+  await b.locator('#remove').click();
+  await b.locator('#accept').click();
+  await b.getByText('No subscriptions yet').waitFor();
+  await a.locator('#merge').click();
+  await a.getByRole('heading',{name:'new@example.com'}).waitFor();
+  await b.reload();
+  await b.getByRole('heading',{name:'new@example.com'}).waitFor();
+  for(const p of [a,b]) assert.deepEqual(await p.locator('#rows h2').allInnerTexts(),['new@example.com']);
+});

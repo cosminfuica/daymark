@@ -1,0 +1,17 @@
+.DS_Store
+.checks/
+node_modules/
+playwright-report/
+test-results/
+
+# Local configuration, saved records, and exported backups
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+*.plist
+daymark-*.json
+backups/

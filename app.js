@@ -1,0 +1,1154 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+const { today, shift, distance, addMonths, cycles } = Ledger;
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const longDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const motionOff = matchMedia('(prefers-reduced-motion: reduce)');
+const logos = new Map([
+  ['codex', 'codex-color'], ['openai codex', 'codex-color'], ['chatgpt', 'openai'], ['openai', 'openai'],
+  ['claude', 'claude-color'], ['claude code', 'claude-color'], ['antigravity', 'antigravity-color'],
+  ['google antigravity', 'antigravity-color'], ['cursor', 'cursor'], ['perplexity', 'perplexity-color'],
+  ['gemini', 'gemini-color'], ['github copilot', 'githubcopilot']
+]);
+const filters = {
+  all: 'All services', active: 'Active plans', open: 'Open withdrawal windows',
+  week: 'Renews within 7 days', ending: 'Ending', canceled: 'Canceled', inactive: 'Inactive services', scheduled: 'Scheduled', claimed: 'Withdrawal claimed'
+};
+const orders = {
+  added: 'Recently added', priority: 'Open windows first', email: 'Email', first:'First subscription', latest:'Latest subscription',
+  count:'Active service count', service: 'Service', status: 'Status', start: 'Subscribed',
+  deadline: 'Withdrawal date', next: 'Next renewal', price: 'Monthly cost'
+};
+const view = { day: today(), demo: false, records: [], scope: 'all', folded: new Set(), filter: 'all', order: 'added', direction: 1,
+  month: today().slice(0, 7), selectedDay: '', private: false };
+const quick = setupQuickActions();
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[c]);
+}
+
+function dateText(date, short = false) {
+  return (short ? shortDate : longDate).format(Date.parse(date));
+}
+
+function money(amount, currency, full = false) {
+  if (view.private) return '••••';
+  if (amount === null) return 'Not set';
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency', currency, minimumFractionDigits: full || amount % 100 ? 2 : 0
+  }).format(amount / 100).replace('\u00a0', ' ');
+}
+
+function logo(service) {
+  const name = logos.get(service.toLowerCase().replace(/[-_ ]+/g, ' '));
+  const content = name ? `<img src="assets/${name}.svg" alt="" width="28" height="28">` :
+    escapeHTML(Array.from(service)[0]?.toUpperCase() || '?');
+  return `<span class="logo ${name || 'unknown'}" aria-hidden="true">${content}</span>`;
+}
+
+function identity(record) {
+  const plan = record.plan ? ` <span class="plan">· ${escapeHTML(record.plan)}</span>` : '';
+  return `${logo(record.service)}<span><strong>${escapeHTML(record.service)}${plan}</strong>
+    <small>${view.private ? '••••••••' : escapeHTML(record.account).replace('@', '@<wbr>')}</small></span>`;
+}
+
+function withdrawalCell(record, meta) {
+  const { deadline, remaining, open } = meta;
+  if (record.claimed) return `<span class="claimed" title="${dateText(record.claimed)}">${icon('circle-check')}Claimed ${dateText(record.claimed, true)}</span>`;
+  if (!deadline) return '<span class="ended">Off</span>';
+  const date = dateText(deadline);
+  if (!open) {
+    return `<span class="ended" title="${date}">${icon('clock-3')}${remaining < 0 ? 'Ended' : 'Until'} ${dateText(deadline, true)}</span>`;
+  }
+  const span = Math.max(1, distance(record.start, deadline));
+  const left = Math.ceil(14 * remaining / span);
+  const bars = Array.from({length: 14}, (_, i) => i < left ? '<i class="filled"></i>' : '<i></i>').join('');
+  const tone = remaining <= 3 ? 'urgent' : remaining <= 7 ? 'soon' : '';
+  return `<div class="window" title="Estimated through ${date}"><div>
+    <b class="${remaining <= 3 ? 'due' : ''}">${daysLeft(remaining)}</b><small>${dateText(deadline, true)}</small>
+    </div><span class="track ${tone}" aria-hidden="true">${bars}</span></div>`;
+}
+
+function daysLeft(remaining) {
+  return remaining === 0 ? 'Ends today' : remaining === 1 ? '1 day left' : remaining + ' days left';
+}
+
+function serviceRow({record:r, meta}) {
+  const renewal = meta.next ? dateText(meta.next) :
+    r.ended ? 'Ended ' + dateText(r.ended, true) :
+    r.until ? `${r.until >= view.day ? 'Ends' : 'Ended'} ${dateText(r.until, true)}` : 'None';
+  const unit = r.price === null || view.private ? '' : ` <small>/&nbsp;${cycles[r.cycle].unit}</small>`;
+  const price = r.status === 'inactive' ? '—' : money(r.price, r.currency);
+  const name = escapeHTML(r.service) + (view.private ? '' : ' for ' + escapeHTML(r.account));
+  const first = r.previous?.[0]?.start;
+  const earlier = meta.earlier.map(period => {
+    const text = period.claimed ? 'Claimed ' + dateText(period.claimed,true) :
+      daysLeft(distance(view.day,period.deadline)) + ' · ' + dateText(period.deadline,true);
+    return `<small class="earlier-window">${dateText(period.start,true)} start · ${text}</small>`;
+  }).join('');
+  return `<tr data-id="${r.id}">
+    <td class="provider"><div class="pair">
+      <button class="grip icon" data-grab aria-controls="action-dock" aria-expanded="false" title="Drag or click for quick actions" aria-label="Quick actions for ${name}">${icon('grip-vertical')}</button>
+      <button class="service" data-edit><span class="sr">Edit </span>${logo(r.service)}
+        <span><strong>${escapeHTML(r.service)}</strong>${r.plan ? `<small>${escapeHTML(r.plan)}</small>` : ''}</span>
+        ${view.private ? '' : `<span class="sr"> for ${escapeHTML(r.account)}</span>`}
+      </button></div></td>
+    <td class="access"><span class="status ${meta.state.toLowerCase()}">${meta.state}</span></td>
+    <td class="start-date"><small>${first ? 'Latest start' : 'Subscribed'}</small>${r.start ? dateText(r.start) : 'Never'}
+      ${first ? `<small>First ${dateText(first)}</small>` : ''}</td>
+    <td class="cooling"><small>${earlier ? 'Current withdrawal' : 'Withdrawal'}</small>${withdrawalCell(r,meta)}${earlier}</td>
+    <td class="renew-date"><small>${r.until || r.ended ? 'Access' : 'Next renewal'}</small>${renewal}</td>
+    <td class="fee"><span class="price${price.length > 10 ? ' long' : ''}">${price}${unit}</span></td>
+    <td class="more"><button data-options class="icon" aria-label="Actions for ${name}" title="Subscription actions" aria-haspopup="dialog">${icon('ellipsis')}</button></td>
+  </tr>`;
+}
+
+function accountTitle(group) {
+  return view.private ? 'Email ' + (group.index + 1) : group.email;
+}
+
+function emailPanel(group, n) {
+  const folded = view.folded.has(group.key);
+  const {first, latest, stats, active, total, items} = group;
+  const key = group.records[0].id;
+  const title = escapeHTML(accountTitle(group));
+  const initials = group.email.split('@').slice(0,2).map(s => Array.from(s)[0] || '').join('').toUpperCase();
+  const amount = stats.costs.map(c => money(c.monthly,c.currency,true)).join(' · ');
+  const totalText = view.private ? '••••' : amount ? amount + (stats.unknown ? '*' : '') : stats.unknown ? 'Not set' : '—';
+  const count = !total ? 'No services yet' : total === 1 ? (active ? '1 active service' : '1 inactive service') :
+    `${active} of ${total} services active`;
+  const detail = `services-${key}`;
+  return `<article class="panel email-panel" data-owner="${key}" aria-labelledby="email-${key}" style="--n:${n}">
+    <div class="email-heading">
+      <div class="who">
+        <span class="avatar shade-${group.index%5}" aria-hidden="true">${view.private ? icon('mail') : escapeHTML(initials)}</span>
+        <div><h2 id="email-${key}">${title.replace('@','@<wbr>')}</h2>
+          <span class="service-count ${active ? 'has-access' : ''}">${count}</span></div>
+      </div>
+      <div class="email-stats">
+        <div class="email-date"><small>First subscribed</small>${first ? dateText(first) : '—'}</div>
+        <div class="email-date"><small>Latest start</small>${latest ? dateText(latest) : '—'}</div>
+        <div class="email-cost"><small>Monthly spend</small><strong>${totalText}</strong></div>
+      </div>
+      <div class="email-tools">
+        <button data-add-service class="button" aria-label="Add service for ${title}" title="Add a service to this account">${icon('plus')}<span>Add service</span></button>
+        ${total ? `<button data-history class="icon" title="Subscription history" aria-label="Subscription history for ${title}">${icon('history')}</button>
+        <button data-fold class="icon" aria-controls="${detail}" aria-expanded="${!folded}" aria-label="${folded ? 'Expand' : 'Collapse'} ${title}" title="${folded ? 'Expand' : 'Collapse'} services">${icon('chevron-down')}</button>` :
+        `<button data-edit data-id="${key}" class="icon" title="Edit email" aria-label="Edit ${title}">${icon('pencil')}</button>`}
+      </div>
+    </div>
+    ${total ? `<div id="${detail}" class="email-detail">
+      ${folded ? `<div class="compact-services">${items.map(({record:r,meta}) => `<button data-id="${r.id}" data-grab aria-controls="action-dock" aria-expanded="false" title="Drag or tap for quick actions">${logo(r.service)}<span>${escapeHTML(r.service)}${r.plan ? ' · ' + escapeHTML(r.plan) : ''}</span><small class="${meta.access ? 'live' : ''}">${meta.state}</small></button>`).join('')}</div>` :
+        `<table aria-label="Services for ${title}"><tbody>${items.map(serviceRow).join('')}</tbody></table>`}
+    </div>` : ''}
+  </article>`;
+}
+
+function results() {
+  const query = $('search').value.trim().toLowerCase();
+  const matches = view.records.map(record => ({record, meta: Ledger.describe(record, view.day)})).filter(({record, meta}) => {
+    const terms = [record.service, record.plan, view.private ? '' : record.account].join(' ').toLowerCase();
+    if (!terms.includes(query)) return false;
+    switch (view.filter) {
+      case 'all': return true;
+      case 'active': return meta.access;
+      case 'inactive': return Boolean(record.service) && !meta.access;
+      case 'claimed': return record.claimed || record.previous?.some(period => period.claimed);
+      case 'week': return meta.next && distance(view.day, meta.next) <= 7;
+      case 'open': return meta.pending.length;
+      default: return meta.state.toLowerCase() === view.filter;
+    }
+  });
+  const sortValue = ({record, meta}) => {
+    switch (view.order) {
+      case 'priority': return meta.pending[0] || null;
+      case 'service': return record.service.toLowerCase();
+      case 'status': return meta.state;
+      case 'start': return record.start;
+      case 'deadline': return meta.pending[0] || meta.deadline;
+      case 'next': return meta.next;
+      case 'price': return record.price === null ? null : record.price * cycles[record.cycle].perYear;
+    }
+  };
+  return matches.sort((a,b) => {
+    const x = sortValue(a), y = sortValue(b);
+    if (x === null || y === null) return Number(x === null) - Number(y === null);
+    if (view.order === 'price' && a.record.currency !== b.record.currency) {
+      return a.record.currency.localeCompare(b.record.currency);
+    }
+    return view.direction * (x < y ? -1 : x > y ? 1 : 0);
+  });
+}
+
+function emailResults() {
+  const groups = Ledger.accounts(view.records,view.day);
+  const active = groups.filter(g => g.active > 0).length;
+  $('all-emails').textContent = groups.length;
+  $('active-emails').textContent = active;
+  $('inactive-emails').textContent = groups.length - active;
+  const byEmail = new Map(groups.map((g,index) => [g.key, {...g,index,items:[]}]));
+  const visible = new Set();
+  for (const item of results()) {
+    const group = byEmail.get(Ledger.accountKey(item.record.account));
+    if (view.scope === 'active' && !group.active || view.scope === 'inactive' && group.active) continue;
+    if (item.record.service) group.items.push(item);
+    else if (group.total) continue;
+    visible.add(group);
+  }
+  const value = g => ({email:g.key, first:g.first, latest:g.latest, count:g.active})[view.order];
+  const list = [...visible];
+  if (['email','first','latest','count'].includes(view.order)) {
+    list.sort((a,b) => {
+      const x = value(a), y = value(b);
+      if (x == null || y == null) return Number(x == null) - Number(y == null);
+      return view.direction * (x < y ? -1 : x > y ? 1 : 0);
+    });
+  }
+  return list;
+}
+
+function updateList(animate = false) {
+  quick.close();
+  const focused = document.activeElement;
+  const focusedId = focused.closest('[data-id]')?.dataset.id;
+  const focusedOwner = focused.closest('[data-owner]')?.dataset.owner;
+  const serviceIndex = focusedId ? [...$('rows').querySelectorAll('[data-grab]')].findIndex(
+    button => button.closest('[data-id]').dataset.id === focusedId) : -1;
+  const old = new Map();
+  if (animate && !motionOff.matches) {
+    for (const node of $('rows').children) old.set(node.dataset.owner,node.getBoundingClientRect().top);
+  }
+  const list = emailResults();
+  const count = list.length;
+  for (const button of $('scopes').children) button.setAttribute('aria-pressed',button.dataset.scope === view.scope);
+  const allFolded = list.every(g => !g.total || view.folded.has(g.key));
+  $('fold-all').hidden = $('gesture-help').hidden = !list.some(g => g.total);
+  $('gesture-help').lastChild.textContent = allFolded ?
+    'Drag or tap a service for quick actions' : 'Drag or tap a handle for quick actions';
+  $('fold-all').innerHTML = allFolded ? icon('chevrons-down')+'Expand all' : icon('chevrons-up')+'Collapse all';
+  $('account-toolbar').hidden = !view.records.length;
+  const filtering = view.filter !== 'all';
+  const tags = [];
+  if (filtering) tags.push(`<button data-reset="filter">${filters[view.filter]} ${icon('x')}</button>`);
+  if (view.order !== 'added') {
+    tags.push(`<button data-reset="order">${icon(view.direction > 0 ? 'arrow-up' : 'arrow-down')} ${orders[view.order]} ${icon('x')}</button>`);
+  }
+  $('filter-tags').innerHTML = tags.join('');
+  $('filter-tags').hidden = !tags.length;
+  $('filter-count').hidden = !tags.length;
+  $('filter-count').textContent = tags.length;
+  $('rows').innerHTML = list.map(emailPanel).join('');
+  if (old.size) {
+    for (const node of $('rows').children) {
+      const start = old.get(node.dataset.owner);
+      const delta = start === undefined ? 6 : start - node.getBoundingClientRect().top;
+      if (delta) node.animate([{transform: `translateY(${delta}px)`, opacity: start === undefined ? 0 : .8}, {transform:'none',opacity:1}],
+        {duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+  }
+  if (focusedOwner) {
+    const panel = $('rows').querySelector(`[data-owner="${focusedOwner}"]`);
+    const item = focusedId && $('rows').querySelector(`[data-id="${focusedId}"]`);
+    const selector = ['options','grab','edit','history','fold','add-service'].find(k => focused.hasAttribute('data-'+k));
+    const replacement = focusedId ? item : panel;
+    const target = replacement?.matches('button') ? replacement : replacement?.querySelector('[data-'+selector+']');
+    const handles = $('rows').querySelectorAll('[data-grab]');
+    const neighbor = handles[Math.min(serviceIndex,handles.length-1)];
+    const control = target || neighbor || panel?.querySelector('[data-fold]') || $('scopes').querySelector('[aria-pressed=true]');
+    (control.getClientRects().length ? control : $('add')).focus({preventScroll:true});
+  }
+  $('empty').hidden = Boolean(count);
+  const hasData = view.records.length > 0;
+  $('empty-title').textContent = hasData ? 'No matching accounts' : 'No subscriptions yet';
+  $('empty-message').textContent = hasData ? 'Try another service, email or filter.' : StorageBook.shared ?
+    'Add an account or import a backup from the original Daymark page.' : 'Choose Add account to track your first email.';
+  $('import-start').hidden = !StorageBook.shared || hasData;
+  $('reset').hidden = !hasData;
+  const plans = list.reduce((sum,g) => sum + g.items.length,0);
+  $('result-count').textContent = `${count} ${count === 1 ? 'email' : 'emails'} · ${plans} ${plans === 1 ? 'plan' : 'plans'}`;
+  $('announcement').textContent = $('result-count').textContent;
+}
+
+function updateSummary() {
+  const stats = Ledger.summarize(view.records, view.day);
+  $('active-label').textContent = stats.active === 1 ? 'Active plan' : 'Active plans';
+  $('window-label').textContent = stats.open === 1 ? 'Withdrawal window' : 'Withdrawal windows';
+  let cost = money(0, 'USD', true);
+  if (stats.costs.length > 1) cost = stats.costs.length + ' currencies';
+  else if (stats.costs.length) {
+    const { monthly, currency } = stats.costs[0];
+    cost = monthly < 10000000 ? money(monthly, currency, true) : new Intl.NumberFormat('en-US', {
+      style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1
+    }).format(monthly / 100);
+  }
+  else if (stats.unknown) cost = 'Not set';
+  if (view.private) cost = '••••';
+  if (stats.unknown && stats.costs.length && !view.private) cost += '*';
+  $('spend').title = stats.unknown ? 'Some prices are missing. View cost details.' : 'View monthly and yearly costs';
+  $('monthly').classList.toggle('compact', cost.length > 9);
+  for (const [id, value] of [['monthly', cost], ['active-count', stats.active], ['window-count', stats.open]]) {
+    const node = $(id);
+    if (String(value) === node.textContent) continue;
+    node.textContent = value;
+    node.classList.add('count-change');
+    node.onanimationend = () => node.classList.remove('count-change');
+  }
+}
+
+function render(animate = false) {
+  quick.close();
+  const calendar = location.hash === '#calendar';
+  $('demo').hidden = !view.demo;
+  $('storage-label').textContent = StorageBook.shared ? 'Mac mini and backups' : view.demo ? 'Storage and backups' : 'Stored in this browser';
+  document.querySelectorAll('nav a').forEach(link => {
+    if ((link.hash === '#calendar') === calendar) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  $('page-title').textContent = calendar ? 'Calendar' : 'Email accounts';
+  document.title = 'Daymark · ' + $('page-title').textContent;
+  $('calendar-view').hidden = !calendar;
+  $('list-view').hidden = calendar;
+  $('filter-tags').hidden = calendar;
+  document.querySelector('.list-controls').hidden = calendar;
+  updateSummary();
+  if (calendar) updateCalendar();
+  else updateList(animate);
+}
+
+function showRecords(records, animate = false) {
+  $('loading').hidden = true;
+  quick.dismiss();
+  view.demo = records === null;
+  view.records = records ?? Ledger.samples(view.day);
+  const services = new Set(view.records.map(record => record.service).filter(Boolean));
+  $('tracked-services').innerHTML = Array.from(services, service => choiceMarkup(service)).join('');
+  $('failure').hidden = true;
+  $('dashboard').hidden = false;
+  $('page-error').textContent = '';
+  render(animate);
+}
+
+function load() {
+  if (StorageBook.shared) return StorageBook.refresh();
+  $('loading').hidden = true;
+  let records;
+  try {
+    records = StorageBook.read();
+  } catch (error) {
+    $('dashboard').hidden = true;
+    $('failure').hidden = false;
+    $('read-error').textContent = error.message;
+    return;
+  }
+  showRecords(records);
+}
+
+function showConnection(error) {
+  $('loading').hidden = true;
+  if ($('dashboard').hidden) {
+    $('failure').hidden = false;
+    $('read-error').textContent = error?.message || 'Waiting for the shared list.';
+    return;
+  }
+  $('connection').hidden = false;
+  $('connection').textContent = error ? 'Offline' : 'Mac mini';
+  $('connection').className = 'status ' + (error ? 'ending' : 'active');
+  $('sync-warning').hidden = !error;
+  $('sync-message').textContent = error ? error.message + ' Showing the last saved list.' : '';
+}
+
+function resetList(filter = 'all') {
+  $('search').value = '';
+  view.filter = filter;
+  view.scope = 'all';
+  view.order = filter === 'open' ? 'priority' : 'added';
+  view.direction = 1;
+  if (location.hash === '#calendar') location.hash = 'overview';
+  else updateList(true);
+}
+
+function matchTabOrder(width, left, right) {
+  const narrow = matchMedia(`(max-width: ${width}px)`);
+  function arrange() {
+    const [first, second] = narrow.matches ? [right, left] : [left, right];
+    if (first.nextElementSibling === second) return;
+    if (first.contains(document.activeElement)) first.after(second);
+    else second.before(first);
+  }
+  narrow.onchange = arrange;
+  arrange();
+}
+
+matchTabOrder(760, document.querySelector('.appbar nav'), document.querySelector('.tools'));
+matchTabOrder(980, document.querySelector('.list-controls'), $('add'));
+const compactSearch = matchMedia('(max-width: 460px)');
+function sizeSearch() {
+  $('search').placeholder = compactSearch.matches ? 'Search' : 'Email or service';
+}
+sizeSearch();
+compactSearch.onchange = sizeSearch;
+$('search').addEventListener('input', () => updateList());
+$('reset').onclick = () => { resetList(); $('search').focus(); };
+$('active').onclick = () => resetList(view.filter === 'active' && location.hash !== '#calendar' ? 'all' : 'active');
+$('windows').onclick = () => resetList(view.filter === 'open' && location.hash !== '#calendar' ? 'all' : 'open');
+$('retry').onclick = load;
+$('sync-retry').onclick = load;
+$('demo').onclick = async () => {
+  try {
+    showRecords(await StorageBook.write(records => records));
+    resetList();
+    $('add').focus();
+  } catch (error) {
+    $('page-error').textContent = error.message;
+  }
+};
+$('filter-tags').onclick = event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.reset === 'filter') view.filter = 'all';
+  else { view.order = 'added'; view.direction = 1; }
+  updateList(true);
+  $('filters').focus();
+};
+$('scopes').onclick = event => {
+  const scope = event.target.closest('button')?.dataset.scope;
+  if (!scope) return;
+  if (scope === 'inactive' && (view.filter === 'active' || view.filter === 'ending')) view.filter = 'all';
+  view.scope = scope;
+  updateList(true);
+};
+$('fold-all').onclick = () => {
+  const list = emailResults().filter(g => g.total);
+  const expand = list.every(g => view.folded.has(g.key));
+  list.forEach(g => expand ? view.folded.delete(g.key) : view.folded.add(g.key));
+  updateList(true);
+};
+
+function themeButton() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  $('theme').title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  $('theme').setAttribute('aria-label', $('theme').title);
+  $('theme').innerHTML = icon(dark ? 'sun' : 'moon');
+}
+
+function setMode(mode) {
+  try {
+    localStorage.setItem('daymark.theme', mode);
+  } catch {
+    $('page-error').textContent = 'Could not save your theme preference in this browser.';
+  }
+  applyTheme(mode);
+  themeButton();
+  $('theme').firstChild.animate(motionOff.matches ? [{opacity:0},{opacity:1}] :
+    [{transform:'rotate(-60deg) scale(.8)',opacity:0}, {transform:'none',opacity:1}], {duration:280});
+}
+
+$('theme').onclick = () => setMode(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+themePreference.onchange = () => {
+  if (themeMode() === 'system') { applyTheme('system'); themeButton(); }
+};
+$('privacy').onclick = () => {
+  quick.dismiss();
+  view.private = !view.private;
+  $('privacy').title = view.private ? 'Show accounts and prices' : 'Hide accounts and prices';
+  $('privacy').setAttribute('aria-label', $('privacy').title);
+  $('privacy').innerHTML = icon(view.private ? 'eye-off' : 'eye');
+  $('search').value = '';
+  render(true);
+};
+document.querySelector('.skip').onclick = event => {
+  event.preventDefault();
+  $('content').focus();
+};
+window.addEventListener('hashchange', () => { render(); });
+window.addEventListener('storage', event => {
+  if (!StorageBook.shared && (event.key === StorageBook.key || event.key === null)) load();
+  if (event.key === 'daymark.theme' || event.key === null) { applyTheme(themeMode()); themeButton(); }
+});
+
+function refreshDay() {
+  const now = today();
+  if (view.day === now) return;
+  if (view.month === view.day.slice(0, 7)) { view.month = now.slice(0, 7); view.selectedDay = ''; }
+  view.day = now;
+  render();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
+setInterval(refreshDay, 30000);
+
+let noticeTimer;
+function notify(message) {
+  clearTimeout(noticeTimer);
+  $('notice').textContent = message;
+  $('notice').hidden = false;
+  noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 3200);
+}
+
+function showPanel(title, html) {
+  $('panel-title').textContent = title;
+  $('panel-body').innerHTML = html;
+  $('panel-error').textContent = '';
+  $('panel').showModal();
+  $('panel').scrollTop = 0;
+}
+
+function ask(title, details, accept, cancel, action) {
+  $('question').textContent = title;
+  $('consequence').textContent = details;
+  $('accept').textContent = accept;
+  $('keep').textContent = cancel;
+  $('confirm-error').textContent = '';
+  $('accept').onclick = async () => {
+    if ($('accept').disabled) return;
+    $('accept').disabled = true;
+    try {
+      await action();
+      $('confirm').close();
+    } catch (error) {
+      $('confirm-error').textContent = error.message;
+    } finally {
+      $('accept').disabled = false;
+    }
+  };
+  $('confirm').showModal();
+}
+
+const presets = ['Codex', 'Claude Code', 'Antigravity', 'Other'];
+const form = $('edit-form');
+let editing = null;
+let restartFrom = null;
+let initialDraft;
+
+function choiceMarkup(label, value = label) {
+  return `<option value="${escapeHTML(value)}">${escapeHTML(label)}</option>`;
+}
+
+$('services').innerHTML = presets.map(name => `<label>
+  <input type="radio" name="preset" class="sr" value="${name}">
+  <span>${name === 'Other' ? icon('plus') : logo(name)}${name}</span></label>`).join('');
+$('cycle').innerHTML = Object.entries(cycles).map(([key, info]) => choiceMarkup(info.label, key)).join('');
+$('currency').innerHTML = Ledger.currencies.map(c => choiceMarkup(c)).join('');
+
+function toggleField(name, visible) {
+  $(name).hidden = !visible;
+  $(name).querySelector('input').disabled = !visible;
+}
+
+function refreshEditor() {
+  const only = $('email-only').checked;
+  const inactive = only || $('status').value === 'inactive';
+  const active = !only && $('status').value === 'active';
+  $('service-choice').disabled = $('service-choice').hidden = only;
+  $('plan-fields').hidden = $('more-fields').hidden = only;
+  $('save').textContent = editing ? 'Save changes' : only ? 'Save email' : 'Add subscription';
+  const start = $('start').value;
+  const mode = $('withdrawal').value;
+  toggleField('other-field', form.elements.preset.value === 'Other');
+  $('billing').hidden = $('billing').disabled = inactive;
+  $('estimate').hidden = mode !== '14d';
+  $('estimate-note').hidden = mode === 'off';
+  $('withdrawal').querySelector('[value="off"]').disabled = Boolean($('claimed').value);
+  $('claim-hint').hidden = !$('claimed').value;
+  toggleField('custom-field', mode === 'custom');
+  toggleField('until-field', !active && !inactive);
+  toggleField('renewal-field', active);
+  toggleField('initial-field', !inactive);
+  toggleField('claimed-field', !inactive && mode !== 'off');
+  toggleField('ended-field', !active && !inactive && !$('until').value);
+  $('extra-label').textContent = inactive ? 'Notes' : active ? 'Earlier dates, renewal and notes' : 'Earlier dates and notes';
+  $('initial').max = restartFrom?.start || start;
+  $('claimed').max = $('ended').max = view.day;
+  $('claimed').min = $('ended').min = start || '1900-01-01';
+  $('until').min = $('custom').min = start || '1900-01-01';
+  if (!start || !$('start').validity.valid) {
+    $('end-preview').textContent = 'Choose a date';
+    $('next-preview').textContent = '';
+    return;
+  }
+  $('renewal').min = shift(start, 1);
+  const end = shift(start, 14);
+  $('end-preview').textContent = dateText(end);
+  if (mode === 'custom' && !$('custom').value) $('custom').value = end;
+  if (active && $('renewal').validity.valid) {
+    const next = Ledger.nextRenewal({start, status:'active', cycle:$('cycle').value, renewal:$('renewal').value}, view.day);
+    $('next-preview').textContent = 'Next renewal on ' + dateText(next) + '. Leave blank to use the signup schedule.';
+  } else $('next-preview').textContent = '';
+}
+
+function draft() {
+  return JSON.stringify([...new FormData(form)]);
+}
+
+function edit(record, mode = 'edit') {
+  if (record && view.private) {
+    $('panel').close();
+    showPanel('Show account details?', `<p class="note">The editor shows the login, price and notes. They stay hidden on the dashboard.</p>
+      <div class="actions"><button class="button" data-close>Cancel</button>
+      <button class="button primary" id="reveal">Open editor</button></div>`);
+    $('reveal').onclick = () => openEditor(record, mode);
+    return;
+  }
+  openEditor(record, mode);
+}
+
+function openEditor(source, mode) {
+  $('panel').close();
+  const another = mode === 'another';
+  const sameEmail = mode === 'service';
+  const record = sameEmail ? null : source;
+  editing = !view.demo && mode === 'edit' ? record || null : null;
+  restartFrom = null;
+  form.reset();
+  for (const control of form.elements) control.setCustomValidity?.('');
+  $('editor-heading').textContent = editing ? (record.service ? 'Edit subscription' : 'Edit email') :
+    another ? 'Add another account' : sameEmail ? 'Add service' : 'Add account';
+  $('delete').hidden = !editing;
+  $('delete').title = editing && !editing.service ? 'Delete email' : 'Delete subscription';
+  $('delete').setAttribute('aria-label',$('delete').title);
+  $('sample-hint').hidden = !view.demo;
+  $('edit-error').textContent = '';
+  $('email-only').checked = Boolean(record && !record.service);
+  $('only-label').hidden = Boolean(record?.service || sameEmail);
+  const known = view.demo || view.private ? [] : [...new Set(view.records.map(r => r.account))];
+  $('known-emails').innerHTML = known.map(email => choiceMarkup(email)).join('');
+  const taken = sameEmail ? view.records.filter(r => Ledger.accountKey(r.account) === Ledger.accountKey(source.account)).map(r => r.service.toLowerCase()) : [];
+  const preset = record?.service || presets.find(name => !taken.includes(name.toLowerCase())) || 'Codex';
+  const other = !presets.slice(0, -1).includes(preset);
+  form.elements.preset.value = other ? 'Other' : preset;
+  $('service').value = other && record ? preset : '';
+  const suggestions = new Set(['ChatGPT', 'Cursor', 'Gemini', 'GitHub Copilot', 'Perplexity']);
+  if (!view.demo) view.records.forEach(r => { if (r.service && !presets.includes(r.service)) suggestions.add(r.service); });
+  $('service-names').innerHTML = Array.from(suggestions, s => choiceMarkup(s)).join('');
+  $('account').value = another ? '' : source?.account || '';
+  $('plan').value = record?.plan || '';
+  $('status').value = another ? 'active' : record?.status || 'active';
+  const inactiveOption = $('status').querySelector('[value="inactive"]');
+  inactiveOption.disabled = inactiveOption.hidden = Boolean(editing && editing.status !== 'inactive');
+  $('start').value = another ? view.day : record?.start || view.day;
+  $('cycle').value = record?.cycle || 'monthly';
+  $('price').value = record?.price != null ? String(record.price / 100) : '';
+  $('currency').value = record?.currency || (!view.demo && view.records[0]?.currency) || 'USD';
+  const withdrawal = another || record?.status === 'inactive' ? '14d' : record?.withdrawal || '14d';
+  $('withdrawal').value = ['14d','off'].includes(withdrawal) ? withdrawal : 'custom';
+  $('custom').value = $('withdrawal').value === 'custom' ? withdrawal : '';
+  $('until').value = another ? '' : record?.until || '';
+  $('renewal').value = another ? '' : record?.renewal || '';
+  $('notes').value = another ? '' : record?.notes || '';
+  $('initial').value = another ? '' : record?.previous?.[0]?.start || '';
+  $('initial').required = Boolean($('initial').value);
+  $('initial-field').querySelector('span small').hidden = $('initial').required;
+  $('initial-hint').textContent = $('initial').required ? 'Earlier periods stay with this entry.' :
+    'Only needed if you subscribed to this service before the current start date.';
+  $('claimed').value = another ? '' : record?.claimed || '';
+  $('ended').value = another ? '' : record?.ended || '';
+  $('more-fields').open = Boolean($('notes').value || $('renewal').value || $('claimed').value || $('ended').value || $('initial').value);
+  refreshEditor();
+  initialDraft = draft();
+  $('editor').showModal();
+  $('editor').scrollTop = 0;
+  if (sameEmail) form.querySelector('input[name=preset]:checked').focus();
+}
+
+function hasDraft() {
+  return $('editor').open && initialDraft !== draft();
+}
+
+window.addEventListener('beforeunload', event => {
+  if (importing || quick.busy || hasDraft() || $('save').disabled || $('accept').disabled) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+
+function requestClose(dialog) {
+  if (importing || $('save').disabled || $('accept').disabled) return;
+  if (dialog === $('editor') && hasDraft()) {
+    ask('Discard changes?', 'Your changes to this account have not been saved.', 'Discard changes', 'Keep editing', () => {
+      $('editor').close();
+    });
+  } else dialog.close();
+}
+
+document.querySelectorAll('dialog').forEach(dialog => {
+  dialog.addEventListener('cancel', event => { event.preventDefault(); requestClose(dialog); });
+  let outside = false;
+  const onBackdrop = event => {
+    const rect = dialog.getBoundingClientRect();
+    return event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom);
+  };
+  dialog.addEventListener('pointerdown', event => { outside = onBackdrop(event); });
+  dialog.addEventListener('click', event => {
+    if (event.target.closest('[data-close]') || (outside && onBackdrop(event))) requestClose(dialog);
+    outside = false;
+  });
+});
+
+function changePeriod() {
+  if ($('status').value === 'active') {
+    // Read the canceled period while its fields are still visible, including unsaved corrections.
+    $('status').value = 'canceled';
+    const prior = readDraft();
+    if (!prior) return;
+    $('status').value = 'active';
+    if (prior.start > view.day || Ledger.describe(prior,view.day).access) return;
+    restartFrom = prior;
+    $('start').value = view.day;
+    $('claimed').value = $('custom').value = '';
+    $('withdrawal').value = prior.withdrawal === 'off' ? 'off' : '14d';
+    $('initial').value ||= prior.start;
+  } else if (restartFrom) {
+    const prior = restartFrom;
+    restartFrom = null;
+    $('start').value = prior.start;
+    $('claimed').value = prior.claimed || '';
+    $('withdrawal').value = ['14d','off'].includes(prior.withdrawal) ? prior.withdrawal : 'custom';
+    $('custom').value = $('withdrawal').value === 'custom' ? prior.withdrawal : '';
+    if (!prior.previous?.length && $('initial').value === prior.start) $('initial').value = '';
+  }
+}
+
+form.addEventListener('input', event => {
+  event.target.setCustomValidity('');
+  $('edit-error').textContent = '';
+  if (event.target === $('email-only') && editing && !editing.service) $('status').value = 'active';
+  if (event.target === $('status') && editing && $('status').value === 'active' && Ledger.describe(editing,view.day).state === 'Ending') {
+    $('renewal').value = Ledger.apply(editing,'resume',view.day).renewal || '';
+  }
+  if (event.target === $('status') && editing && Ledger.describe(editing,view.day).state === 'Canceled') {
+    changePeriod();
+  }
+  refreshEditor();
+});
+$('services').onchange = () => {
+  refreshEditor();
+  if (form.elements.preset.value === 'Other') $('service').focus();
+};
+form.addEventListener('invalid', event => {
+  if ($('more-fields').contains(event.target)) $('more-fields').open = true;
+}, true);
+
+function readDraft() {
+  const only = $('email-only').checked;
+  const status = only ? 'inactive' : $('status').value;
+  const inactive = status === 'inactive';
+  const preset = form.elements.preset.value;
+  const service = only ? '' : preset === 'Other' ? $('service').value.trim() : preset;
+  const account = $('account').value.trim();
+  if (!only && !service) $('service').setCustomValidity('Enter a service name.');
+  if (!account) $('account').setCustomValidity('Enter an account name or email.');
+  let price = null;
+  if (!inactive) {
+    try { price = Ledger.priceCents($('price').value); }
+    catch (error) { $('price').setCustomValidity(error.message); }
+  }
+  if (!form.reportValidity()) return null;
+  const updated = {
+    id: editing?.id || newRecordId(), service, account, plan: only ? '' : $('plan').value.trim(), status,
+    start: inactive ? null : $('start').value, cycle: $('cycle').value, price, currency: $('currency').value,
+    withdrawal: inactive ? 'off' : $('withdrawal').value === 'custom' ? $('custom').value : $('withdrawal').value,
+    renewal: status === 'active' && $('renewal').value || null,
+    until: status === 'canceled' && $('until').value || null,
+    notes: only ? '' : $('notes').value.trim()
+  };
+  if (!inactive) {
+    const history = restartFrom ? Ledger.apply(restartFrom, 'start', view.day).previous : editing?.previous;
+    const previous = history ? [...history] : [];
+    const initial = $('initial').value;
+    if (initial && previous.length && (previous[0].withdrawal === undefined || initial >= previous[0].start)) {
+      previous[0] = {...previous[0],start:initial};
+    } else if (initial && initial < updated.start) previous.unshift({start:initial,plan:updated.plan});
+    if (previous.length) updated.previous = previous;
+    const anchor = $('renewal').value || editing?.pausedRenewal;
+    if (updated.until && anchor && anchor > updated.start) updated.pausedRenewal = anchor;
+    if (updated.withdrawal !== 'off' && $('claimed').value) updated.claimed = $('claimed').value;
+    if (status === 'canceled' && !updated.until && $('ended').value) updated.ended = $('ended').value;
+  }
+  return updated;
+}
+
+function newRecordId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)),b => b.toString(16).padStart(2,'0')).join('');
+}
+
+form.onsubmit = async event => {
+  event.preventDefault();
+  if ($('save').disabled) return;
+  const updated = readDraft();
+  if (!updated) return;
+  $('save').disabled = true;
+  const label = $('save').textContent;
+  if (StorageBook.shared) {
+    form.inert = true;
+    $('save').style.minWidth = $('save').offsetWidth + 'px';
+    $('save').textContent = 'Saving…';
+  }
+  try {
+    const records = await StorageBook.write(current => Ledger.change(current, editing, updated));
+    $('editor').close();
+    view.folded.delete(Ledger.accountKey(updated.account));
+    if (!editing) {
+      view.scope = 'all';
+      $('search').value = '';
+      view.filter = 'all';
+      view.order = 'added';
+      view.direction = 1;
+    }
+    showRecords(records);
+    const target = $('rows').querySelector(`[data-id="${updated.id}"] .service,button[data-edit][data-id="${updated.id}"]`);
+    const message = editing ? 'Changes saved' : updated.service ? 'Subscription added' : 'Email added';
+    if (!target || location.hash === '#calendar') notify(message);
+    else {
+      target.focus({preventScroll:true});
+      const line = target.closest('tr,article');
+      line.scrollIntoView({block:'nearest'});
+      line.animate([{opacity:.55},{opacity:1}], {duration:motionOff.matches ? 120 : 360});
+    }
+    $('announcement').textContent = message;
+  } catch (error) {
+    $('edit-error').textContent = error.message;
+    $('edit-error').scrollIntoView({block:'nearest'});
+  } finally {
+    $('save').disabled = false;
+    form.inert = false;
+    $('save').textContent = label;
+    $('save').style.minWidth = '';
+  }
+};
+
+function removeRecord(record) {
+  const name = view.private ? record.service || 'this email' : record.service ? record.service + ' for ' + record.account : record.account;
+  ask(record.service ? 'Delete subscription?' : 'Delete email?', 'Remove ' + name + ' and its history from Daymark? This does not cancel billing with the provider.', 'Delete', 'Cancel', async () => {
+    const records = await StorageBook.write(current => Ledger.change(current, record, null));
+    $('panel').close();
+    $('editor').close();
+    showRecords(records);
+    notify(record.service ? 'Subscription deleted' : 'Email deleted');
+  });
+}
+
+function showHistory(source) {
+  const account = Ledger.accountKey(source.account);
+  const records = view.records.filter(r => Ledger.accountKey(r.account) === account);
+  const events = Ledger.timeline(records).reverse();
+  const lines = events.map(({record,date,kind,plan,deadline,past}) => `<li>
+    ${logo(record.service)}<span><strong>${escapeHTML(record.service)}</strong>
+    ${plan ? `<small> · ${escapeHTML(plan)}</small>` : ''}<span class="kind ${kindClass(kind)}">${kind}</span>
+    ${past && deadline ? `<small>Withdrawal estimate · ${dateText(deadline)}</small>` : ''}</span>
+    <time datetime="${date}">${dateText(date)}</time></li>`);
+  showPanel('Subscription history', `<p class="history-email">${icon('mail')}${view.private ? 'Email hidden' : escapeHTML(source.account)}</p>
+    ${lines.length ? `<ol class="timeline">${lines.join('')}</ol>` : '<p class="note">No dated subscriptions for this email yet.</p>'}
+    <p class="note">These dates come from your records. Automatic renewals are estimates and appear on the calendar.</p>`);
+}
+
+function actionsFor(record) {
+  showPanel('Subscription actions', `<div class="identity">${identity(record)}</div>
+    <div class="quick-buttons">${quick.buttons(record)}</div>
+    <div class="menu-list">
+      <button id="manage">${icon('pencil')}${view.demo ? 'Use as a template' : 'Edit subscription'}</button>
+      <button id="another">${icon('copy')}Add another account</button>
+      ${view.demo ? '' : `<button id="remove" class="danger">${icon('trash')}Delete subscription</button>`}
+    </div>
+    <p class="note">${view.demo ? 'Changes to samples last until reload.' : 'These actions update your records only. Contact the provider separately.'}</p>`);
+  $('manage').onclick = () => edit(record);
+  $('another').onclick = () => edit(record, 'another');
+  if (!view.demo) $('remove').onclick = () => removeRecord(record);
+  const demo = view.demo;
+  $('panel').querySelector('.quick-buttons').onclick = event => {
+    const button = event.target.closest('[data-quick]');
+    if (!button) return;
+    $('panel').close();
+    quick.run(record,button.dataset.quick,demo);
+  };
+}
+
+$('gesture-help').onclick = () => showPanel('Quick actions', `<p>Drag the six-dot handle beside a service onto an action and release. In a collapsed account, drag the service itself. You can also tap or press Enter to choose an action.</p>
+  <div class="instructions">
+    <p><strong>Start today</strong> keeps earlier dates and starts a new period.</p>
+    <p><strong>Stop renewal</strong> keeps access through the date shown. <strong>End now</strong> ends access today.</p>
+    <p><strong>Withdrawal claimed</strong> records a claim and closes its countdown. It leaves access and billing unchanged.</p>
+  </div>
+  <p class="note">${StorageBook.shared ? 'Updates appear on your other devices.' : 'Daymark only updates this browser.'} You still need to contact the provider. Use Undo to reverse the last quick action.</p>`);
+
+$('add').onclick = () => edit();
+$('delete').onclick = () => removeRecord(editing);
+$('rows').onclick = event => {
+  const button = event.target.closest('button');
+  const ownerId = event.target.closest('[data-owner]')?.dataset.owner;
+  const source = view.records.find(r => r.id === ownerId);
+  if (!source) return;
+  if (button?.hasAttribute('data-add-service')) return edit(source,'service');
+  if (button?.hasAttribute('data-history')) return showHistory(source);
+  if (button?.hasAttribute('data-fold')) {
+    const key = Ledger.accountKey(source.account);
+    if (view.folded.has(key)) view.folded.delete(key);
+    else view.folded.add(key);
+    updateList(true);
+    return;
+  }
+  const id = event.target.closest('[data-id]')?.dataset.id;
+  const record = view.records.find(r => r.id === id);
+  if (!record || (!button && !window.getSelection().isCollapsed)) return;
+  if (button?.hasAttribute('data-grab')) quick.open(record,button);
+  else if (button?.hasAttribute('data-options')) actionsFor(record);
+  else edit(record);
+};
+
+$('filters').onclick = () => {
+  const options = obj => Object.entries(obj).map(([key,label]) => choiceMarkup(label, key)).join('');
+  showPanel('Filter and sort', `<form id="filter-form" class="stack">
+    <label class="field">Show<select id="show">${options(filters)}</select></label>
+    <label class="field">Sort by<select id="sort">${options(orders)}</select></label>
+    <label class="field" id="direction-field">Order<select id="direction">
+      <option value="1">Ascending</option><option value="-1">Descending</option>
+    </select></label>
+    <div class="actions">
+      <button class="button" type="button" id="clear-filter">Reset</button>
+      <button class="button primary">Apply filters</button>
+    </div>
+  </form>`);
+  $('show').value = view.filter;
+  $('sort').value = view.order;
+  $('direction').value = view.direction;
+  $('sort').onchange = () => { $('direction-field').hidden = ['added','priority'].includes($('sort').value); };
+  $('sort').onchange();
+  $('clear-filter').onclick = () => { $('panel').close(); resetList(); };
+  $('filter-form').onsubmit = event => {
+    event.preventDefault();
+    view.filter = $('show').value;
+    view.order = $('sort').value;
+    view.direction = $('direction-field').hidden ? 1 : Number($('direction').value);
+    $('panel').close();
+    updateList(true);
+  };
+};
+
+function showHelp() {
+  showPanel('Withdrawal windows', `<p>Daymark marks 14 calendar days after signup by default. The last day shows as “Ends today”. Renewals don’t restart the countdown.</p>
+    <p>These are reminders. Your eligibility depends on the purchase, and a non-working day can extend the legal deadline.</p>
+    <p>Choose <strong>Custom date</strong> in the editor to set a confirmed deadline, or <strong>Off</strong> to stop tracking it.</p>
+    <a class="button" target="_blank" rel="noopener noreferrer" href="https://europa.eu/youreurope/citizens/consumers/shopping/returns/">Read EU guidance ${icon('arrow-up-right')}</a>`);
+}
+$('help').onclick = showHelp;
+
+$('spend').onclick = () => {
+  const stats = Ledger.summarize(view.records, view.day);
+  const items = stats.costs.map(c => `<div class="cost">
+    <strong>${c.currency}</strong>
+    <span>${money(c.monthly, c.currency, true)}<small> per month</small></span>
+    <span>${money(c.annual, c.currency, true)}<small> per year</small></span>
+  </div>`).join('');
+  const unknown = stats.unknown === 1 ? 'One active plan has no price.' : stats.unknown + ' active plans have no price.';
+  showPanel('Estimated spend', `${items || '<p>No recurring prices to total yet.</p>'}
+    ${stats.unknown ? `<p class="missing">${unknown} Edit the plan to include it in the total.</p>` : ''}
+    <p class="note">Ending plans still have access but no upcoming charge. Only renewing plans count toward spend.</p>
+    <p class="note">Annual estimates use 52 weekly, 12 monthly, or 4 quarterly payments. Daymark keeps currencies separate.</p>
+    ${view.demo ? '<p class="note">These amounts use sample data.</p>' : ''}
+    <button class="button" id="cost-plans">View active plans ${icon('arrow-right')}</button>`);
+  $('cost-plans').onclick = () => { $('panel').close(); resetList('active'); };
+};
+
+let importing = false;
+
+function settings() {
+  const hasData = !view.demo && view.records.length;
+  showPanel('Settings and backups', `<label class="field">Appearance
+    <select id="appearance"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </label>
+    <div class="data-section stack">
+      <p><strong>${StorageBook.shared ? 'Shared on your Mac mini' : 'Local storage'}</strong></p>
+      <p class="note">${StorageBook.shared ? 'Your devices use the same list. To bring over records from the original page, export a backup there and import it here.' : 'Daymark saves accounts in this browser. Export a backup before clearing site data, moving the page or switching browsers.'}</p>
+      <p class="note">The backup contains account names, prices and notes in plain text. Keep it private.</p>
+      <div class="cluster">
+        <button class="button" id="export" ${hasData ? '' : 'disabled'}>${icon('download')}Export backup</button>
+        <button class="button" id="import">${icon('upload')}Import backup</button>
+        <input type="file" id="backup-file" accept=".json,application/json" hidden>
+      </div>
+      <p id="file-result" class="note" role="status">${hasData ? '' : 'Add an account to enable export.'}</p>
+      <button class="button primary" id="merge" hidden>Import accounts</button>
+    </div>
+    <button class="help-link" id="window-help">${icon('info')}How withdrawal estimates work</button>`);
+  $('appearance').value = themeMode();
+  $('appearance').onchange = event => setMode(event.target.value);
+  $('window-help').onclick = () => { $('panel').close(); showHelp(); };
+  $('export').onclick = async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    $('panel-error').textContent = '';
+    try {
+      const current = await StorageBook.read();
+      if (!button.isConnected || !$('panel').open) return;
+      if (!current?.length) throw new Error('There are no saved accounts to export.');
+      const link = document.createElement('a');
+      const data = new Blob([StorageBook.encode(current)], {type:'application/json'});
+      link.href = URL.createObjectURL(data);
+      link.download = 'daymark-' + today() + '.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    } catch (error) {
+      if (button.isConnected) $('panel-error').textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  $('import').onclick = () => $('backup-file').click();
+  $('backup-file').onchange = selectBackup;
+}
+
+async function selectBackup(event) {
+  const input = event.target;
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';
+  $('import').disabled = true;
+  $('merge').hidden = true;
+  $('panel-error').textContent = '';
+  $('file-result').textContent = 'Checking backup…';
+  let timer;
+  try {
+    if (file.size > 6 * 1024 * 1024) throw new Error('Choose a Daymark backup smaller than 6 MB.');
+    const contents = await Promise.race([
+      file.text(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Could not read the file. Try again.')), 10000); })
+    ]);
+    if (!$('panel').open || !input.isConnected) return;
+    const incoming = Ledger.parseBackup(contents);
+    const current = (await StorageBook.read()) ?? [];
+    if (!$('panel').open || !input.isConnected) return;
+    const combined = Ledger.merge(current,incoming);
+    const additions = combined.slice(current.length);
+    const count = additions.length;
+    const emails = Ledger.accounts(combined,view.day).length - Ledger.accounts(current,view.day).length;
+    $('file-result').textContent = emails + (emails === 1 ? ' new account. ' : ' new accounts. ') +
+      count + (count === 1 ? ' new entry. ' : ' new entries. ') +
+      (incoming.length - count) + ' already listed. Existing entries stay unchanged.';
+    $('merge').hidden = count === 0;
+    $('merge').onclick = async () => {
+      if (importing) return;
+      importing = true;
+      $('merge').disabled = $('import').disabled = true;
+      try {
+        const records = await StorageBook.write(list => Ledger.merge(list, additions));
+        $('panel').close();
+        showRecords(records);
+        resetList();
+        notify('Backup imported');
+      } catch (error) {
+        $('panel-error').textContent = error.message;
+      } finally {
+        importing = false;
+        $('merge').disabled = $('import').disabled = false;
+      }
+    };
+  } catch (error) {
+    if (!input.isConnected) return;
+    $('file-result').textContent = '';
+    $('panel-error').textContent = error instanceof SyntaxError ? 'Choose a valid Daymark JSON backup.' : error.message;
+  } finally {
+    clearTimeout(timer);
+    if (input.isConnected) $('import').disabled = false;
+  }
+}
+
+$('preferences').onclick = $('backup').onclick = settings;
+$('import-start').onclick = () => {
+  settings();
+  $('backup-file').click();
+};
+
+function updateCalendar() {
+  const panel = $('calendar-view');
+  const first = view.month + '-01';
+  const next = addMonths(first, 1);
+  const title = new Date(first).toLocaleString('en-US', {month:'long', year:'numeric', timeZone:'UTC'});
+  const entries = Ledger.events(view.records, view.month);
+  if (view.selectedDay && !entries.some(e => e.date === view.selectedDay)) view.selectedDay = '';
+  const listed = view.selectedDay ? entries.filter(e => e.date === view.selectedDay) : entries;
+  const offset = (new Date(first).getUTCDay() + 6) % 7;
+  const dates = Array.from({length:distance(first, next)}, (_, n) => {
+    const day = shift(first, n);
+    const kinds = new Set(entries.filter(e => e.date === day).map(e => e.kind));
+    const dots = [...kinds].map(kind => `<i class="${kindClass(kind)}"></i>`).join('');
+    const classes = `class="date${day === view.day ? ' today' : ''}"`;
+    const label = dateText(day) + ', ' + [...kinds].join(', ');
+    return kinds.size ? `<button ${classes} aria-label="${label}" title="${label}" data-date="${day}"
+      aria-pressed="${view.selectedDay === day}">${n+1}<span>${dots}</span></button>` :
+      `<span ${classes}>${n+1}</span>`;
+  }).join('');
+  const agenda = listed.map(({record, date, kind, past, plan}) => `
+    <button class="event" data-event="${record.id}" value="${kind}-${date}" ${past ? 'data-past' : ''}>
+      <time datetime="${date}">${dateText(date, true)}</time>
+      <span class="identity">${identity(past ? {...record,plan} : record)}</span>
+      <span class="kind ${kindClass(kind)}">${kind}</span>
+      ${icon('chevron-right')}
+    </button>`).join('');
+  const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+  panel.innerHTML = `<div class="title-row month-heading">
+      <h2 aria-live="polite">${title}</h2>
+      <div class="pair">
+        <button class="icon" id="prev" title="Previous month" aria-label="Previous month" ${view.month <= '1900-01' ? 'disabled' : ''}>${icon('chevron-left')}</button>
+        <button class="button" id="today">Today</button>
+        <button class="icon" id="next" title="Next month" aria-label="Next month" ${view.month >= '2200-12' ? 'disabled' : ''}>${icon('chevron-right')}</button>
+      </div>
+    </div>
+    <div class="calendar-body">
+      <div class="month-grid">
+        ${['M','T','W','T','F','S','S'].map(c => `<b aria-hidden="true">${c}</b>`).join('')}
+        ${offset ? `<span style="grid-column:span ${offset}"></span>` : ''}${dates}
+      </div>
+      <div class="agenda">
+        ${view.selectedDay ? `<button id="whole-month" class="link">${icon('x')}Show the whole month</button>` : ''}
+        ${agenda || '<div class="empty"><strong>No dates this month</strong><p>Choose another month or add a subscription.</p></div>'}
+      </div>
+    </div>`;
+  $('result-count').textContent = listed.length + (listed.length === 1 ? ' event' : ' events') + ' · Renewals and withdrawals are estimates.';
+  if (focused) {
+    const {event, date} = focused.dataset;
+    let target = focused.id && $(focused.id);
+    if (date) target = panel.querySelector(`[data-date="${date}"]`);
+    if (event) {
+      const matches = Array.from(panel.querySelectorAll(`[data-event="${event}"]`));
+      target = matches.find(button => button.value === focused.value) || matches[0];
+    }
+    (target || $('today')).focus();
+  }
+}
+
+function kindClass(kind) {
+  return ({Withdrawal:'deadline', Renewal:'renewal', Subscribed:'started', 'Access ends':'stopped',
+    Ended:'stopped', 'Withdrawal claimed':'withdrawn'})[kind];
+}
+
+$('calendar-view').onclick = event => {
+  const node = event.target.closest('button');
+  if (!node) return;
+  if (node.dataset.event) {
+    const record = view.records.find(record => record.id === node.dataset.event);
+    if (node.hasAttribute('data-past')) showHistory(record);
+    else edit(record);
+    return;
+  }
+  if (node.dataset.date) view.selectedDay = node.dataset.date === view.selectedDay ? '' : node.dataset.date;
+  else {
+    view.selectedDay = '';
+    if (node.id === 'prev' || node.id === 'next') {
+      view.month = addMonths(view.month + '-01', node.id === 'prev' ? -1 : 1).slice(0,7);
+    } else if (node.id === 'today') view.month = view.day.slice(0,7);
+  }
+  updateCalendar();
+  if (node.id === 'whole-month') $('today').focus();
+  document.querySelector('.agenda').animate(motionOff.matches ? [{opacity:.5},{opacity:1}] :
+    [{opacity:.5,transform:'translateY(5px)'}, {opacity:1,transform:'none'}], {duration:220});
+};
+
+document.querySelector('.summary').append(...scenes.values());
+themeButton();
+if (StorageBook.shared) StorageBook.watch(showRecords,showConnection);
+else load();
+$('rows').classList.add('arriving');
+$('rows').addEventListener('animationend', e => {
+  if (e.target === $('rows').lastElementChild || e.target === $('rows').children[6]) $('rows').classList.remove('arriving');
+});

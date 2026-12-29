@@ -1,0 +1,637 @@
+const assert = require('node:assert/strict');
+const { test, before, after } = require('node:test');
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const { readFile } = require('node:fs/promises');
+const url = pathToFileURL(require.resolve('../index.html')).href;
+
+let browser;
+before(async () => { browser = await chromium.launch({channel:'chrome'}); });
+after(async () => { await browser.close(); });
+
+async function open(t, width = 1440, options = {}) {
+  const context = await browser.newContext({ viewport:{width, height:900}, timezoneId:'Europe/Bucharest', ...options });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => { if (!r.url().startsWith('file:')) errors.push(r.url()); });
+  t.after(async () => { await page.context().close(); assert.deepEqual(errors, []); });
+  await page.clock.setFixedTime(new Date('2026-03-26T14:00Z'));
+  page.setDefaultTimeout(4500);
+  await page.goto(url);
+  return page;
+}
+
+async function save(page) {
+  await page.locator('#save').click();
+  await page.locator('#editor[open]').waitFor({state:'detached'});
+}
+
+async function add(page, account) {
+  await page.locator('#add').click();
+  await page.getByLabel('Email or account name', {exact:true}).fill(account);
+  await save(page);
+}
+
+test('two logins, withdrawal and renewal, cancel, discard, delete, and reload', async t => {
+  const p = await open(t);
+  const rows = p.locator('#rows');
+  const row = account => rows.getByRole('row').filter({ hasText:account });
+  await p.locator('#add').click();
+  await p.locator('#services label').filter({hasText:'Claude Code'}).click();
+  await p.locator('#account').fill('first@example.com');
+  await p.locator('#plan').fill('Max');
+  await p.locator('#price').fill('19,99');
+  await p.locator('#start').fill('2026-03-15');
+  assert.equal(await p.locator('#end-preview').innerText(),'Mar 29, 2026');
+  await save(p);
+  assert.equal(await rows.getByRole('row').count(),1);
+  assert.match(await rows.innerText(), /3 days left/);
+  assert.match(await rows.innerText(), /Apr 15, 2026/);
+  await row('first@').getByTitle('Subscription actions').click();
+  await p.getByText('Add another account', {exact:true}).click();
+  assert.equal(await p.locator('#account').inputValue(), '');
+  assert.equal(await p.locator('#plan').inputValue(), 'Max');
+  await p.locator('#account').fill('first@example.com');
+  await p.locator('#save').click();
+  await p.getByText(/already listed for that account/).waitFor();
+  await p.locator('#account').fill('second@example.com');
+  await save(p);
+  await p.reload();
+  assert.equal(await rows.getByRole('row').count(),2);
+  assert.equal(await p.locator('#monthly').innerText(), '$39.98');
+  await row('second@').getByRole('button',{name:/Edit/}).click();
+  await p.locator('#status').selectOption('canceled');
+  await p.locator('#until').fill('2026-04-25');
+  await p.locator('#withdrawal').selectOption('off');
+  await save(p);
+  assert.equal(await p.locator('#monthly').innerText(), '$19.99');
+  assert.equal(await p.locator('#window-count').innerText(), '1');
+  assert.match(await row('second@').innerText(), /Ending/);
+  assert.match(await row('second@').innerText(), /Ends Apr 25/);
+  await p.locator('#windows').click();
+  assert.doesNotMatch(await rows.innerText(),/second@/);
+  await p.locator('#filter-tags [data-reset="filter"]').click();
+  await row('first@').locator('[data-edit]').click();
+  await p.locator('#more-fields summary').click();
+  await p.locator('#notes').fill('Discard this');
+  await p.keyboard.press('Escape');
+  await p.getByText('Keep editing',{exact:true}).click();
+  assert.equal(await p.locator('#notes').inputValue(), 'Discard this');
+  await p.keyboard.press('Escape');
+  await p.getByRole('button',{name:'Discard changes'}).click();
+  await row('second@').getByTitle('Subscription actions').click();
+  await p.getByText('Delete subscription',{exact:true}).click();
+  await p.locator('#accept').click();
+  await p.locator('#confirm[open]').waitFor({state:'detached'});
+  await p.reload();
+  assert.equal(await rows.getByRole('row').count(),1);
+  await row('first@').locator('[data-edit]').click();
+  assert.equal(await p.locator('#notes').inputValue(),'');
+});
+
+test('phone entry, custom deadline, overlapping calendar events, search, privacy and system theme', async t => {
+  const p = await open(t,390);
+  await p.locator('#demo').click();
+  await p.getByText('No subscriptions yet').waitFor();
+  await p.reload();
+  await p.getByText('No subscriptions yet').waitFor();
+  await p.locator('#add').click();
+  await p.locator('#services label').filter({hasText:'Other'}).click();
+  await p.locator('#service').fill('工具 <b>Custom</b>');
+  await p.locator('#account').fill('private@example.com');
+  await p.locator('#start').fill('2026-03-12');
+  await p.locator('#cycle').selectOption('weekly');
+  await p.locator('#withdrawal').selectOption('custom');
+  await p.locator('#custom').fill('2026-03-26');
+  await p.locator('#price').fill('20');
+  await p.locator('#currency').selectOption('EUR');
+  await save(p);
+  assert.match(await p.locator('#rows').innerText(),/Ends today/);
+  assert.match(await p.locator('#rows').innerText(),/<b>Custom<\/b>/);
+  await p.locator('#search').fill('nobody');
+  await p.locator('#reset').click();
+  await p.locator('#privacy').click();
+  assert.doesNotMatch(await p.locator('body').innerText(), /private@|€/);
+  await p.locator('[data-edit]').click();
+  await p.getByText('Show account details?').waitFor();
+  assert.equal(await p.locator('#editor').isVisible(), false);
+  await p.keyboard.press('Escape');
+  await p.locator('a[href="#calendar"]').click();
+  await p.locator('#next').waitFor();
+  assert.doesNotMatch(await p.locator('#calendar-view').innerText(), /private@/);
+  const events = p.locator('.event').filter({hasText:'Mar 26'});
+  assert.equal(await events.count(), 2);
+  await p.locator('#next').click();
+  assert.equal(await p.locator('#calendar-view h2').innerText(),'April 2026');
+  await p.locator('#today').click();
+  await p.locator('#privacy').click();
+  await events.first().click();
+  assert.equal(await p.locator('#custom').inputValue(),'2026-03-26');
+  await p.keyboard.press('Escape');
+  await p.locator('#theme').click();
+  await p.reload();
+  assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
+  await p.locator('#preferences').click();
+  await p.locator('#appearance').selectOption('system');
+  assert.equal(await p.locator('html').getAttribute('data-theme'),'light');
+});
+
+test('JSON export and non-destructive import with duplicate and malformed inputs', async t => {
+  const p = await open(t);
+  await add(p,'one@example.com');
+  await p.locator('#preferences').click();
+  const [backup] = await Promise.all([p.waitForEvent('download'),p.locator('#export').click()]);
+  const path = await backup.path();
+  const json = JSON.parse(await readFile(path,'utf8'));
+  assert.equal(json.records.length,1);
+  assert.equal(json.records[0].account,'one@example.com');
+  const destination = await open(t);
+  await add(destination, 'two@example.com');
+  const importFile = async file => {
+    const [chooser] = await Promise.all([destination.waitForEvent('filechooser'),destination.locator('#import').click()]);
+    await chooser.setFiles(file);
+  };
+  await destination.locator('#preferences').click();
+  await importFile(path);
+  await destination.locator('#merge').click();
+  await destination.getByRole('heading', {name:'one@example.com'}).waitFor();
+  await destination.locator('#preferences').click();
+  await importFile(path);
+  await destination.getByText(/0 new accounts/).waitFor();
+  assert.equal(await destination.locator('#merge').isVisible(), false);
+  await importFile({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('bad')});
+  await destination.getByText('Choose a valid Daymark JSON backup.').waitFor();
+  await destination.reload();
+  assert.equal(await destination.locator('#rows tr').count(),2);
+});
+
+test('a stale tab cannot replace another edit, and a failed write preserves the draft', async t => {
+  const p = await open(t);
+  await add(p, 'shared@example.com');
+  const other = await p.context().newPage();
+  other.setDefaultTimeout(4500);
+  await other.goto(url);
+  await p.locator('[data-edit]').click();
+  await p.locator('#plan').fill('Older draft');
+  await other.locator('[data-edit]').click();
+  await other.locator('#plan').fill('First saved');
+  await save(other);
+  await p.locator('#save').click();
+  await p.locator('#edit-error').filter({hasText:'changed in another tab'}).waitFor();
+  assert.equal(await p.locator('#plan').inputValue(), 'Older draft');
+  await p.keyboard.press('Escape');
+  await p.locator('#accept').click();
+  await p.reload();
+  assert.match(await p.locator('#rows').innerText(),/First saved/);
+  await p.locator('[data-edit]').click();
+  await p.locator('#plan').fill('Retried plan');
+  await p.evaluate(() => {
+    window.normalSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('Full','QuotaExceededError'); };
+  });
+  await p.locator('#save').click();
+  await p.locator('#edit-error').filter({hasText:'Could not save'}).waitFor();
+  assert.equal(await p.locator('#plan').inputValue(),'Retried plan');
+  await p.evaluate(() => { Storage.prototype.setItem = window.normalSet; });
+  await save(p);
+  await p.reload();
+  assert.match(await p.locator('#rows').innerText(),/Retried plan/);
+  await p.evaluate(() => localStorage.setItem('daymark.book.v1','damaged'));
+  await p.reload();
+  await p.getByText('Subscriptions unavailable').waitFor();
+  assert.equal(await p.locator('#dashboard').isVisible(), false);
+  assert.equal(await p.evaluate(() => localStorage.getItem('daymark.book.v1')), 'damaged');
+});
+
+test('keyboard entry, inactive account, filter, reactivation and date rollover', async t => {
+  const p = await open(t, 820);
+  await p.locator('#add').focus();
+  await p.keyboard.press('Enter');
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'account');
+  await p.keyboard.type('account name');
+  await p.keyboard.press('Tab');
+  assert.equal(await p.evaluate(() => document.activeElement.name), 'preset');
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('n');
+  assert.equal(await p.locator('#status').inputValue(), 'inactive');
+  await p.locator('#account').focus();
+  await p.keyboard.press('Enter');
+  await p.locator('#editor[open]').waitFor({state:'detached'});
+  await p.locator('#rows').getByText('Inactive',{exact:true}).waitFor();
+  assert.equal(await p.locator('#active-count').innerText(),'0');
+  await p.locator('#filters').click();
+  await p.selectOption('#show','active');
+  await p.getByRole('button',{name:'Apply filters'}).click();
+  await p.getByText('No matching accounts').waitFor();
+  await p.locator('#reset').click();
+  await p.locator('[data-options]').click();
+  await p.locator('#panel [data-quick=start]').click();
+  await p.locator('#receipt').waitFor();
+  assert.equal(await p.locator('#editor').isVisible(), false);
+  await p.locator('#rows').getByText('14 days left').waitFor();
+  await p.clock.setFixedTime(new Date('2026-04-09T12:00Z'));
+  await p.reload();
+  await p.locator('#rows').getByText('Ends today').waitFor();
+  await p.clock.setFixedTime(new Date('2026-04-10T12:00Z'));
+  await p.reload();
+  assert.equal(await p.locator('#window-count').innerText(), '0');
+  assert.equal(await p.locator('#active-count').innerText(), '1');
+});
+
+test('activating through the editor has the same 14-day default as the row menu', async t => {
+  const page = await open(t);
+  await page.locator('#add').click();
+  await page.locator('#status').selectOption('inactive');
+  await page.locator('#account').fill('dormant@example.com');
+  await save(page);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('daymark.book.v1'))?.records);
+  const records = await saved();
+  assert.equal(records?.length,1);
+  assert.equal(records[0].account,'dormant@example.com');
+  assert.equal(records[0].status,'inactive');
+  assert.equal(await page.locator('#all-emails').innerText(),'1');
+  await page.reload();
+  assert.deepEqual(await saved(),records);
+  assert.equal(await page.locator('#rows h2').innerText(),'dormant@example.com');
+  await page.locator('[data-edit]').click();
+  await page.locator('#status').selectOption('active');
+  await save(page);
+  await page.reload();
+  assert.equal((await saved())[0].id,records[0].id);
+  assert.equal(await page.locator('#rows h2').innerText(),'dormant@example.com');
+  assert.match(await page.locator('#rows').innerText(),/14 days left/);
+  assert.equal(await page.locator('#window-count').innerText(), '1');
+});
+
+test('moving the only event on a calendar day restores the agenda and focus', async t => {
+  const p = await open(t);
+  await add(p, 'moved@example.com');
+  await p.getByRole('link', {name:'Calendar'}).click();
+  await p.locator('[data-date="2026-03-26"]').click();
+  await p.locator('.event').click();
+  await p.locator('#start').fill('2026-03-24');
+  await save(p);
+  assert.match(await p.locator('.agenda').innerText(), /Mar 24/);
+  assert.equal(await p.locator('.event:focus').count(),1);
+  assert.equal(await p.locator('button[data-date][aria-pressed=true]').count(),0);
+});
+
+test('the renewal filter includes day seven, and compact keyboard order follows the layout', async t => {
+  const page = await open(t, 390);
+  const buttons = [];
+  for (let i=0; i<13; i++) {
+    await page.keyboard.press('Tab');
+    buttons.push(await page.evaluate(() => document.activeElement.id || document.activeElement.textContent.trim()));
+  }
+  assert.deepEqual(buttons.slice(1,6), ['privacy','theme','preferences','Overview','Calendar']);
+  assert.deepEqual(buttons.slice(-3), ['add','search','filters']);
+  await page.locator('#add').click();
+  await page.locator('#cycle').selectOption('weekly');
+  await page.locator('#account').fill('weekly@example.com');
+  await save(page);
+  await page.locator('#filters').click();
+  await page.locator('#show').selectOption('week');
+  await page.getByText('Apply filters',{exact:true}).click();
+  assert.match(await page.locator('#rows').innerText(),/Apr 2, 2026/);
+});
+
+test('hovering a selected day retains the selected color pair in both themes', async t => {
+  const page = await open(t);
+  await page.getByRole('link',{name:'Calendar'}).click();
+  for (const scheme of ['light','dark']) {
+    await page.emulateMedia({ colorScheme:scheme });
+    const day = page.locator('[data-date]').first();
+    await day.click();
+    await day.hover();
+    const read = () => day.evaluate(n => [getComputedStyle(n).color, getComputedStyle(n).backgroundColor]);
+    const hover = await read();
+    await page.mouse.move(0,0);
+    assert.deepEqual(hover, await read());
+    await day.click();
+  }
+});
+
+async function choose(page, handle, action) {
+  await handle.click();
+  await page.locator(`#action-dock [data-quick="${action}"]`).click();
+  await page.locator('#receipt').waitFor();
+  assert.equal(await page.locator('dialog[open]').count(),0);
+}
+
+test('email accounts combine services, preserve plus aliases, support email-only entries and compare activity', async t => {
+  const p = await open(t, 390);
+  const rows = p.locator('#rows');
+  const account = 'work@example.com';
+  await p.locator('#add').click();
+  await p.locator('#account').fill(account);
+  await p.locator('#email-only').check();
+  await save(p);
+  assert.match(await rows.innerText(),/No services yet/);
+  assert.equal(await p.locator('#inactive-emails').innerText(),'1');
+  await p.locator('[data-add-service]').click();
+  assert.equal(await p.locator('#account').inputValue(),account);
+  await p.locator('#start').fill('2026-03-19');
+  await p.locator('#price').fill('20');
+  await p.locator('#more-fields summary').click();
+  await p.locator('#initial').fill('2025-11-02');
+  await save(p);
+  await p.locator('[data-add-service]').click();
+  assert.equal(await p.locator('#account').inputValue(),account);
+  assert.equal(await p.locator('#services :checked').inputValue(),'Claude Code');
+  await p.locator('#account').fill('WORK@example.com ');
+  await p.locator('#services label').filter({hasText:'Claude Code'}).click();
+  await p.locator('#price').fill('15');
+  await save(p);
+  await p.reload();
+  const work = p.locator('article').filter({hasText:/work@example.com/i});
+  assert.equal(await rows.locator('article').count(),1);
+  assert.equal(await work.locator('tr').count(),2);
+  assert.equal(await work.locator('.service-count').innerText(),'2 of 2 services active');
+  assert.match(await work.locator('.email-stats').innerText(),/Nov 2, 2025.*Mar 26, 2026.*\$35.00/s);
+  await add(p,'work+test@example.com');
+  assert.equal(await p.locator('#all-emails').innerText(),'2');
+  const alias = rows.locator('article').filter({hasText:'work+test@'});
+  await choose(p, alias.locator('[data-grab]'), 'end');
+  assert.equal(await p.locator('#active-emails').innerText(),'1');
+  assert.equal(await p.locator('#inactive-emails').innerText(),'1');
+  await p.locator('#filters').click();
+  await p.locator('#show').selectOption('inactive');
+  await p.getByText('Apply filters',{exact:true}).click();
+  assert.equal(await work.count(),0);
+  assert.equal(await alias.count(),1);
+  await p.locator('[data-reset=filter]').click();
+  await p.locator('[data-scope=active]').click();
+  assert.equal(await rows.locator('article').count(),1);
+  assert.equal(await work.locator('tr').count(),2);
+  await p.locator('[data-scope=inactive]').click();
+  assert.equal(await work.count(),0);
+  assert.match(await alias.innerText(),/Canceled/);
+  await p.locator('[data-scope=all]').click();
+  await p.locator('#fold-all').click();
+  assert.equal(await rows.locator('tr').count(),0);
+  assert.equal(await rows.locator('[data-grab]').count(),3);
+  assert.match(await alias.innerText(),/Canceled/);
+  await choose(p,alias.locator('[data-grab]'),'start');
+  assert.equal(await p.locator('#active-emails').innerText(),'2');
+  assert.match(await alias.innerText(),/Active/);
+  await p.locator('#privacy').click();
+  assert.doesNotMatch(await p.locator('body').innerText(),/@example.com|\$/);
+  await p.locator('[data-history]').first().click();
+  assert.doesNotMatch(await p.locator('#panel').innerText(),/@example.com/);
+  await p.keyboard.press('Escape');
+  await p.locator('#privacy').click();
+  await p.locator('#filters').click();
+  await p.locator('#sort').selectOption('count');
+  await p.locator('#direction').selectOption('-1');
+  await p.getByText('Apply filters',{exact:true}).click();
+  assert.match(await rows.locator('h2').first().innerText(),/^work@example.com$/i);
+  await p.locator('#fold-all').click();
+  await p.locator('#search').fill('Claude Code');
+  assert.equal(await work.locator('tr').count(),1);
+  assert.match(await work.locator('.service-count').innerText(),/2 of 2 services active/);
+});
+
+async function drag(page, handle, action, touch = null) {
+  const point = async element => {
+    const {x,y,width,height} = await element.boundingBox();
+    return {x:x+width/2, y:y+height/2};
+  };
+  const dispatch = (type, pos) => touch.send('Input.dispatchTouchEvent',{
+    type,touchPoints:pos ? [{...pos,id:1}] : []
+  });
+  const move = pos => touch ? dispatch('touchMove',pos) : page.mouse.move(pos.x,pos.y,{steps:5});
+  await handle.evaluate(n=>n.scrollIntoView({block:'center'}));
+  await page.evaluate(()=>Promise.all(document.getAnimations().map(anim=>anim.finished.catch(()=>{}))));
+  const start = await point(handle);
+  if (touch) await dispatch('touchStart',start);
+  else {
+    await page.mouse.move(start.x,start.y);
+    await page.mouse.down();
+  }
+  await move({x:start.x+24,y:start.y});
+  const dock = page.locator('#action-dock');
+  await dock.waitFor();
+  if (action === 'escape') await page.keyboard.press('Escape');
+  else if (action === 'cancel') await move({x:4,y:4});
+  else {
+    const button = dock.locator(`[data-quick="${action}"]`);
+    await move(await point(button));
+    await dock.locator('.over').waitFor();
+  }
+  if (touch) await dispatch('touchEnd');
+  else await page.mouse.up();
+  await dock.waitFor({state:'hidden'});
+  if (!['escape','cancel'].includes(action)) await page.locator('#receipt').waitFor();
+  assert.equal(await page.locator('dialog[open]').count(),0);
+}
+
+test('drag updates only the selected email and preserves past starts, ends and claims in history, calendar and backup', async t => {
+  const p = await open(t);
+  await add(p,'same@work.example');
+  await add(p,'same@home.example');
+  await p.clock.setFixedTime(new Date('2026-03-28T14:00Z'));
+  await p.reload();
+  const work = p.locator('article').filter({hasText:'same@work.example'});
+  const home = p.locator('article').filter({hasText:'same@home.example'});
+  const grip = work.locator('[data-grab]');
+  await drag(p,grip,'cancel');
+  await drag(p,grip,'escape');
+  assert.equal(await p.locator('#receipt').isVisible(),false);
+  assert.equal(await p.locator('#active-count').innerText(),'2');
+  await drag(p,grip,'claim');
+  assert.match(await work.innerText(),/Claimed Mar 28/);
+  assert.match(await home.innerText(),/12 days left/);
+  assert.equal(await p.locator('#window-count').innerText(),'1');
+  assert.equal(await p.locator('#active-count').innerText(),'2');
+  await drag(p,grip,'end');
+  assert.equal(await p.locator('#active-count').innerText(),'1');
+  assert.match(await work.innerText(),/Ended Mar 28/);
+  await p.clock.setFixedTime(new Date('2026-03-30T14:00Z'));
+  await p.reload();
+  await drag(p,grip,'start');
+  assert.match(await work.innerText(),/14 days left/);
+  assert.match(await work.locator('.email-stats').innerText(),/Mar 26, 2026.*Mar 30, 2026/s);
+  assert.match(await home.innerText(),/10 days left/);
+  assert.equal(await p.locator('#active-count').innerText(),'2');
+  await work.locator('[data-history]').click();
+  const history = p.locator('.timeline li');
+  assert.equal(await history.count(),4);
+  assert.deepEqual(await history.locator('time').allInnerTexts(),
+    ['Mar 30, 2026','Mar 28, 2026','Mar 28, 2026','Mar 26, 2026']);
+  await p.keyboard.press('Escape');
+  await p.getByRole('link',{name:'Calendar'}).click();
+  await p.locator('[data-date="2026-03-28"]').click();
+  assert.deepEqual(await p.locator('.agenda .kind').allInnerTexts(),['Withdrawal claimed','Ended']);
+  await p.locator('.agenda button.event').first().click();
+  await p.getByRole('heading',{name:'Subscription history'}).waitFor();
+  await p.keyboard.press('Escape');
+  await p.locator('#preferences').click();
+  const [backup] = await Promise.all([p.waitForEvent('download'),p.locator('#export').click()]);
+  const restore = await open(t);
+  await restore.clock.setFixedTime(new Date('2026-03-30T14:00Z'));
+  await restore.reload();
+  await restore.locator('#preferences').click();
+  await restore.locator('#backup-file').setInputFiles(await backup.path());
+  await restore.locator('#merge').click();
+  await restore.locator('article').filter({hasText:'same@work.example'}).locator('[data-history]').click();
+  assert.deepEqual(await restore.locator('.timeline .kind').allInnerTexts(),
+    ['Subscribed','Ended','Withdrawal claimed','Subscribed']);
+});
+
+test('touch drag on a narrow phone can claim, undo, end and restart without opening an editor', async t => {
+  const p = await open(t,390,{hasTouch:true,isMobile:true});
+  await add(p,'phone@example.com');
+  const touch = await p.context().newCDPSession(p);
+  const grip = p.locator('[data-grab]');
+  await drag(p,grip,'claim',touch);
+  assert.equal(await p.locator('#window-count').innerText(),'0');
+  await p.locator('#undo').tap();
+  await p.locator('#receipt').waitFor({state:'hidden'});
+  assert.equal(await p.locator('#window-count').innerText(),'1');
+  await drag(p,grip,'end',touch);
+  assert.equal(await p.locator('#active-emails').innerText(),'0');
+  await drag(p,grip,'start',touch);
+  await p.reload();
+  assert.equal(await p.locator('#active-emails').innerText(),'1');
+  await p.locator('[data-history]').tap();
+  assert.deepEqual(await p.locator('.timeline .kind').allInnerTexts(),['Subscribed','Ended','Subscribed']);
+});
+
+
+test('keyboard quick actions, stop and resume, and failed Undo preserve dates, selection and retry', async t => {
+  const p = await open(t);
+  await add(p,'keyboard@example.com');
+  const grip = p.locator('[data-grab]');
+  await grip.focus();
+  await p.keyboard.press('Enter');
+  assert.equal(await p.locator('#action-dock [data-quick=stop]:focus').count(),1);
+  await p.keyboard.press('Escape');
+  assert.equal(await grip.evaluate(n=>document.activeElement===n),true);
+  await p.keyboard.press('Space');
+  await p.keyboard.press('Enter');
+  await p.locator('#receipt').waitFor();
+  assert.match(await p.locator('#rows').innerText(),/Ending.*Ends Apr 25/s);
+  assert.equal(await p.locator('#active-count').innerText(),'1');
+  assert.equal(await grip.evaluate(n=>document.activeElement===n),true);
+  await choose(p,grip,'resume');
+  assert.match(await p.locator('#rows').innerText(),/Active.*14 days left.*Apr 26, 2026/s);
+  await grip.focus();
+  await p.keyboard.press('Enter');
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('Enter');
+  await p.locator('#rows .claimed').waitFor();
+  await p.locator('[data-edit]').click();
+  assert.equal(await p.locator('#claimed').inputValue(),'2026-03-26');
+  assert.equal(await p.locator('#withdrawal [value=off]').isDisabled(),true);
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => {
+    window.normalSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('Full','QuotaExceededError'); };
+  });
+  await p.keyboard.press('Control+z');
+  await p.locator('#receipt-text').filter({hasText:'Could not save'}).waitFor();
+  assert.equal(await p.locator('#window-count').innerText(),'0');
+  assert.equal(await p.locator('#undo').isVisible(),true);
+  await p.evaluate(()=>{Storage.prototype.setItem=window.normalSet});
+  await p.locator('#undo').focus();
+  await p.keyboard.press('Enter');
+  await p.getByText('Change undone',{exact:true}).waitFor();
+  assert.equal(await p.locator('#window-count').innerText(),'1');
+  assert.equal(await grip.evaluate(n=>document.activeElement===n),true);
+  await p.reload();
+  assert.match(await p.locator('#rows').innerText(),/Active.*14 days left.*Apr 26, 2026/s);
+});
+
+
+test('restart in the editor keeps prior dates corrected before or after changing status', async t => {
+  const p = await open(t);
+  for (const timing of ['before','after']) {
+    await p.locator('#add').click();
+    await p.locator('#account').fill(timing+'@example.com');
+    await p.locator('#status').selectOption('canceled');
+    await p.locator('#start').fill('2026-03-20');
+    await p.locator('#more-fields summary').click();
+    await p.locator('#claimed').fill('2026-03-22');
+    await p.locator('#ended').fill('2026-03-22');
+    await save(p);
+    const email = p.locator('article').filter({hasText:timing+'@example.com'});
+    await email.locator('[data-edit]').click();
+    if (timing === 'before') {
+      await p.locator('#initial').fill('2026-01-03');
+      await p.locator('#claimed').fill('2026-03-21');
+      await p.locator('#ended').fill('2026-03-23');
+    }
+    await p.locator('#status').selectOption('active');
+    if (timing === 'after') await p.locator('#initial').fill('2026-01-03');
+    await save(p);
+    await p.reload();
+    await email.locator('[data-history]').click();
+    const dates = await p.locator('.timeline time').allInnerTexts();
+    assert.deepEqual(dates, ['Mar 26, 2026',...(timing === 'before' ?
+      ['Mar 23, 2026','Mar 21, 2026'] : ['Mar 22, 2026','Mar 22, 2026']),'Mar 20, 2026','Jan 3, 2026']);
+    await p.keyboard.press('Escape');
+  }
+});
+
+test('filter removal and Undo keep the keyboard on a visible control in both account layouts', async t => {
+  const p = await open(t,390);
+  await p.setViewportSize({width:390,height:844});
+  const visibleFocus = async () => {
+    await p.evaluate(()=>Promise.all(document.getAnimations().map(anim=>anim.finished.catch(()=>{}))));
+    return p.evaluate(()=>{
+      const a = document.activeElement;
+      const r = a.getBoundingClientRect();
+      return a.matches('button:focus-visible') && r.top >= 0 && r.bottom <= innerHeight &&
+        a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    });
+  };
+  await p.locator('[data-scope=active]').click();
+  for (const folded of [false,true]) {
+    if (folded) await p.locator('#fold-all').click();
+    const target = p.locator('article').filter({hasText:'lab@example.com'}).locator('[data-grab]');
+    await target.evaluate(n=>n.scrollIntoView({block:'center'}));
+    await target.focus();
+    await p.keyboard.press('Enter');
+    await p.keyboard.press('Tab');
+    await p.keyboard.press('Enter');
+    await p.locator('#receipt').waitFor();
+    assert.equal(await target.count(),0);
+    assert.equal(await visibleFocus(),true);
+    await p.keyboard.press('Meta+z');
+    await p.locator('#notice').waitFor();
+    assert.equal(await target.evaluate(n=>document.activeElement===n),true);
+    assert.equal(await visibleFocus(),true);
+  }
+});
+
+test('restarting keeps an earlier custom deadline open and makes the two claims independent', async t => {
+  const p = await open(t,390);
+  await p.locator('#add').click();
+  await p.locator('#account').fill('overlap@example.com');
+  await p.locator('#start').fill('2026-03-20');
+  await p.locator('#withdrawal').selectOption('custom');
+  await p.locator('#custom').fill('2026-03-31');
+  await save(p);
+  const handle = p.locator('[data-grab]');
+  await choose(p,handle,'end');
+  await choose(p,handle,'start');
+  await p.reload();
+  assert.equal(await p.locator('#window-count').innerText(),'2');
+  await p.getByRole('link',{name:'Calendar'}).click();
+  await p.locator('.event').filter({hasText:'Mar 31'}).filter({hasText:'Withdrawal'}).waitFor();
+  await p.getByRole('link',{name:'Overview'}).click();
+  await choose(p,handle,'claim');
+  await p.locator('#windows').click();
+  assert.equal(await p.locator('#window-count').innerText(),'1');
+  assert.match(await p.locator('#rows').innerText(),/Mar 31/);
+  await drag(p,handle,'claim-0');
+  await p.locator('#empty').waitFor();
+  assert.equal(await p.locator('#window-count').innerText(),'0');
+  await p.locator('#undo').click();
+  await p.locator('#notice').waitFor();
+  assert.equal(await p.locator('#window-count').innerText(),'1');
+  assert.match(await p.locator('#rows').innerText(),/Claimed Mar 26/);
+});
