@@ -926,6 +926,8 @@ test('filter on a service and end dates, order by each email’s last matching e
   assert.deepEqual(await names(),['oldest@example.com','idle@example.com','return@example.com']);
   assert.equal(await p.locator('#rows tr').count(),3);
   assert.doesNotMatch(await p.locator('#rows').innerText(),/Codex|Mar 1, 2022/);
+  assert.equal(await p.getByRole('button',{name:'Remove filter for Claude Code'}).count(),1);
+  assert.equal(await p.getByRole('button',{name:'Remove End date sort, oldest first'}).count(),1);
   await p.locator('#filters').click();
   await p.locator('#end-from').fill('2022-01-01');
   await apply();
@@ -996,4 +998,44 @@ test('a price chosen for an unlisted store survives status changes and never sil
   await p.locator('#use-price').filter({hasText:'USD'}).click();
   assert.equal(await p.locator('#currency').inputValue(),'USD');
   assert.equal(await p.locator('#price').inputValue(),'80');
+});
+
+test('typed services and plan names replace automatic prices but keep a manual charge',async t=>{
+  const p = await open(t);
+  const old = {id:'alias',account:'alias@example.com',plan:'Pro',service:'Claude',status:'active',
+    start:'2025-03-20',price:null,cycle:'monthly',currency:'USD',until:null,renewal:null,notes:'',withdrawal:'off'};
+  await p.evaluate(record=>localStorage.setItem('daymark.book.v1',JSON.stringify({version:1,records:[record]})),old);
+  await p.reload();
+  await p.locator('tr [data-edit]').click();
+  await p.locator('#via').selectOption('web');
+  assert.equal(await p.locator('#price').inputValue(),'20');
+  await p.locator('#service').fill('GLM');
+  assert.equal(await p.locator('#price').inputValue(),'80');
+  assert.equal(await p.locator('#plan option[value="Lite"]').count(),1);
+  assert.equal(await p.locator('#plan option[value="Max 5x"]').count(),0);
+  await p.locator('#plan').selectOption('__custom__');
+  await p.locator('#custom-plan').fill('Pro');
+  await p.locator('#cycle').selectOption('quarterly');
+  assert.equal(await p.locator('#price').inputValue(),'192');
+  await p.locator('#custom-plan').fill('Lite');
+  assert.equal(await p.locator('#price').inputValue(),'43.2');
+  await p.locator('#price').fill('37.89');
+  await p.locator('#custom-plan').fill('Pro');
+  assert.equal(await p.locator('#price').inputValue(),'37.89');
+  await save(p);
+  assert.equal(await p.locator('#monthly').innerText(),'$12.63');
+});
+
+test('hidden price hints clear their accessible descriptions when switching to an unknown plan',async t=>{
+  const p = await open(t);
+  await p.locator('#add').click();
+  await p.locator('#services').selectOption('Claude Code');
+  await p.locator('#plan').selectOption('Max');
+  await p.locator('#via').selectOption('apple');
+  assert.match(await p.locator('#price-note').textContent(),/App Store/);
+  await p.locator('#services').selectOption('Kimi');
+  await p.locator('#plan').selectOption('__custom__');
+  await p.locator('#custom-plan').fill('Special plan');
+  await p.locator('#via').selectOption('android');
+  assert.equal(await p.locator('#price-note').textContent(),'');
 });

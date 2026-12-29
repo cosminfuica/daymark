@@ -297,6 +297,11 @@ test('a shared recommendation refreshes and refuses a stale draft when another d
   await a.locator('#save').click();
   await a.locator('#edit-error').filter({hasText:'account changed'}).waitFor();
   assert.equal(await a.locator('#plan').inputValue(),'Max');
+  await a.locator('#status').selectOption('canceled');
+  await a.locator('#until').fill('2099-12-31');
+  await a.locator('#save').click();
+  await a.locator('#edit-error').filter({hasText:'account changed'}).waitFor();
+  assert.equal(await a.locator('#until').inputValue(),'2099-12-31');
   await a.keyboard.press('Escape');
   await a.locator('#accept').click();
   await a.reload();

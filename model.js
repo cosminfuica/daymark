@@ -135,6 +135,10 @@ const Ledger = (catalog => {
     return latest;
   }
 
+  function currentOrScheduled(record, on) {
+    return record.status === 'active' || record.start > on || record.until >= on || record.ended > on;
+  }
+
   function recommend(records, service, on, idleOnly = false) {
     const wanted = catalog.serviceKey(service);
     const choices = [];
@@ -143,7 +147,7 @@ const Ledger = (catalog => {
       let latest = null, lastStart = '', unknown = '';
       for (const record of records) {
         if (!record.start || catalog.serviceKey(record.service) !== wanted) continue;
-        if (record.status === 'active' || record.start > on || record.until >= on || record.ended > on) return;
+        if (currentOrScheduled(record,on)) return;
         const end = endedOn(record,on);
         if (!end) {
           if (record.start > unknown) unknown = record.start;
@@ -406,7 +410,8 @@ const Ledger = (catalog => {
   }
 
   return { cycles, currencies, today, shift, distance, addMonths, nextRenewal, describe, summarize,
-    accountKey, accounts, lastEnd, recommend, actions, apply, timeline, events, priceCents, parseBackup, merge, change, samples };
+    accountKey, accounts, lastEnd, currentOrScheduled, recommend, actions, apply, timeline, events,
+    priceCents, parseBackup, merge, change, samples };
 })(typeof module === 'undefined' ? Catalog : require('./catalog.js'));
 
 if (typeof module !== 'undefined') module.exports = Ledger;

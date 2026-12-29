@@ -238,14 +238,17 @@ function updateList(animate = false) {
   $('fold-all').innerHTML = allFolded ? icon('chevrons-down')+'Expand all' : icon('chevrons-up')+'Collapse all';
   $('account-toolbar').hidden = !view.records.length;
   const tags = [];
-  const tag = (key,label) => tags.push(`<button data-reset="${key}">${escapeHTML(label)} ${icon('x')}</button>`);
+  const tag = (key,label) => tags.push(`<button data-reset="${key}" aria-label="Remove filter for ${escapeHTML(label)}">${escapeHTML(label)} ${icon('x')}</button>`);
   if (view.service) tag('service',view.service);
   if (view.filter !== 'all') tag('filter',filters[view.filter]);
   if (view.from && view.to) tag('range',dateText(view.from) + ' – ' + dateText(view.to));
   else if (view.from) tag('range','Ended from ' + dateText(view.from));
   else if (view.to) tag('range','Ended through ' + dateText(view.to));
   if (view.order !== 'added') {
-    tags.push(`<button data-reset="order">${icon(view.direction > 0 ? 'arrow-up' : 'arrow-down')} ${orders[view.order]} ${icon('x')}</button>`);
+    const label = orders[view.order];
+    const direction = view.order === 'end' ? (view.direction > 0 ? 'oldest first' : 'newest first') :
+      (view.direction > 0 ? 'ascending' : 'descending');
+    tags.push(`<button data-reset="order" aria-label="Remove ${label} sort, ${direction}">${icon(view.direction > 0 ? 'arrow-up' : 'arrow-down')} ${label} ${icon('x')}</button>`);
   }
   $('filter-tags').innerHTML = tags.join('');
   $('filter-tags').hidden = !tags.length;
@@ -403,7 +406,7 @@ function matchTabOrder(width, left, right) {
 
 matchTabOrder(760, document.querySelector('.appbar nav'), document.querySelector('.tools'));
 matchTabOrder(980, document.querySelector('.list-controls'), $('add'));
-const compactSearch = matchMedia('(max-width: 460px)');
+const compactSearch = matchMedia('(max-width: 640px)');
 function sizeSearch() {
   $('search').placeholder = compactSearch.matches ? 'Search' : 'Email or service';
 }
@@ -612,6 +615,7 @@ function updatePrice(fill) {
   }
   const help = $('price-help'), use = $('use-price');
   help.hidden = true;
+  $('price-note').textContent = '';
   if (!plan || offer?.free) return;
   let amount = list;
   let unit = currency;
@@ -861,7 +865,9 @@ form.addEventListener('input', event => {
     $('service').value = '';
     planChoices();
   }
-  if (field === 'plan' || field === 'services') {
+  if (field === 'service') planChoices(planName());
+  const productChanged = ['plan','custom-plan','services','service'].includes(field);
+  if (productChanged && (!editing || editing.status === 'inactive')) {
     if (Catalog.plan(serviceName(),planName())?.free) {
       statusBeforeFree ??= $('status').value;
       $('status').value = 'inactive';
@@ -884,8 +890,8 @@ form.addEventListener('input', event => {
     changePeriod();
   }
   refreshEditor();
-  if (['plan','services','cycle','currency','via'].includes(field)) updatePrice(true);
-  if (['price','custom-plan','service','status'].includes(field)) updatePrice(false);
+  if (productChanged || ['cycle','currency','via'].includes(field)) updatePrice(true);
+  if (field === 'price' || field === 'status') updatePrice(false);
 });
 $('services').onchange = () => { if (!$('services').value) $('service').focus(); };
 $('plan').onchange = () => { if ($('plan').value === '__custom__') $('custom-plan').focus(); };
@@ -954,7 +960,7 @@ form.onsubmit = async event => {
   }
   try {
     const records = await StorageBook.write(current => {
-      if (recommendation && updated.status === 'active' &&
+      if (recommendation && Ledger.currentOrScheduled(updated,view.day) &&
           Ledger.accountKey(recommendation.account) === Ledger.accountKey(updated.account) &&
           Catalog.serviceKey(recommendation.service) === Catalog.serviceKey(updated.service)) {
         const choices = Ledger.recommend(current,updated.service,view.day,recommendation.idleOnly);

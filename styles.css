@@ -351,6 +351,10 @@ select { appearance: none; padding-right: 28px; text-overflow: ellipsis; }
   .search > svg { left: 10px; }
   .search input { padding-left: 32px; padding-right: 6px; }
 }
+@media (max-width: 350px) {
+  .search > svg { display: none; }
+  .search input { padding-left: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   #recommendations > div { animation: fade 120ms var(--ease); }
   .alternative:hover svg { transform: none; }
