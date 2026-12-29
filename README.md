@@ -77,6 +77,8 @@ Use **Add service** or **+** on an email to reuse that address. Choose Codex, Cl
 
 Each past period has its own editable entry, even if you currently pay for the same service on the same email. It appears in the history and calendar without changing active access, recurring spend or renewals. A recent signup can still have an open withdrawal reminder.
 
+Daymark warns you if you manually add the same email, service, plan and dates twice. Two existing plans can still end on the same day. Backups preserve each ended record by its ID.
+
 Use **Canceled** with **Access until** when you stopped renewal but still have paid access. Leave that date blank if you do not know when access ended.
 
 ## Make a quick update

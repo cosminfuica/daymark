@@ -298,9 +298,14 @@ const Ledger = (() => {
     }
   }
 
-  function key(record) {
+  function entryKey(record) {
     const fields = [record.service, record.account, record.plan].map(s => s.trim().toLowerCase());
-    return JSON.stringify([record.status, ...fields, record.status === 'canceled' ? record.start : null]);
+    return JSON.stringify([record.status, ...fields, record.status === 'canceled' ? record.start : null, record.ended]);
+  }
+
+  function savedKey(record) {
+    // Two separately saved plans can start and end on the same day.
+    return record.ended ? record.id : entryKey(record);
   }
 
   function parseBackup(text) {
@@ -309,16 +314,16 @@ const Ledger = (() => {
     const ids = new Set(), keys = new Set();
     for (const r of backup.records) {
       checkRecord(r);
-      if (ids.has(r.id) || keys.has(key(r))) throw new Error('There are duplicate subscriptions in this backup.');
+      if (ids.has(r.id) || keys.has(savedKey(r))) throw new Error('There are duplicate subscriptions in this backup.');
       ids.add(r.id);
-      keys.add(key(r));
+      keys.add(savedKey(r));
     }
     return backup.records;
   }
 
   function merge(records, incoming) {
-    const ids = new Set(records.map(r => r.id)), keys = new Set(records.map(key));
-    return records.concat(incoming.filter(r => !ids.has(r.id) && !keys.has(key(r))));
+    const ids = new Set(records.map(r => r.id)), keys = new Set(records.map(savedKey));
+    return records.concat(incoming.filter(r => !ids.has(r.id) && !keys.has(savedKey(r))));
   }
 
   function change(records, original, updated) {
@@ -330,7 +335,9 @@ const Ledger = (() => {
     if (!updated.service && records.some(r => r.id !== original?.id && accountKey(r.account) === accountKey(updated.account))) {
       throw new Error('That email is already listed. Add a service to it from the overview.');
     }
+    const key = original ? savedKey : entryKey;
     if (records.some(r => r.id !== original?.id && (r.id === updated.id || key(r) === key(updated)))) {
+      if (updated.ended) throw new Error('This plan is already listed for that account and date range. Edit the existing entry or change the dates.');
       throw new Error('This plan is already listed for that account. Change the login or edit the existing entry.');
     }
     return original ? records.map(r => r.id === original.id ? updated : r) : [updated, ...records];

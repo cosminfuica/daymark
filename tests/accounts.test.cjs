@@ -142,3 +142,22 @@ test('dated ended periods keep their own history, prices and reminders without c
   assert.throws(()=>L.change(records,null,{...past,id:'repeat'}),/already listed/);
   assert.deepEqual(L.timeline(records).filter(e=>e.kind==='Ended').map(e=>e.date),[past.ended,recent.ended]);
 });
+
+test('a same-day past period never blocks closing another saved plan or restoring either one',()=>{
+  const past = {...base,id:'prior',status:'canceled',ended:base.start};
+  const records = L.change([base],null,past);
+  const stopped = L.apply(base,'stop',day);
+  assert.deepEqual(decode(L.change(records,base,stopped)),[past,stopped]);
+  assert.deepEqual(decode(L.change([stopped],null,past)),[past,stopped]);
+  for (const date of [base.start,day]) {
+    const closed = L.apply(base,'end',date);
+    const both = decode(L.change(records,base,closed));
+    assert.deepEqual(both,[past,closed]);
+    assert.deepEqual(L.change(both,closed,base),records);
+    assert.deepEqual(L.merge([past],both),both);
+    assert.deepEqual(L.merge(both,both),both);
+    assert.equal(L.summarize(both,day).active,0);
+    assert.throws(()=>decode([closed,closed]),/duplicate/);
+    assert.throws(()=>L.change(both,null,{...closed,id:'third'}),/already listed/);
+  }
+});

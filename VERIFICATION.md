@@ -4,7 +4,7 @@ Use a fresh checkout for these checks. The browser tests use invented accounts a
 
 ## Automated tests
 
-Install Node.js 24 or newer. From the project root, run the 28 tests for dates, account history, storage, and the HTTP server.
+Install Node.js 24 or newer. From the project root, run the 29 tests for dates, account history, storage, and the HTTP server.
 
 ```sh
 node --test tests/*.test.cjs
@@ -17,7 +17,7 @@ npm install --no-save --package-lock=false playwright
 node --test --test-concurrency=1 --test-timeout=45000 tests/browser.cjs tests/host-browser.cjs
 ```
 
-To run all 55 tests together, use the same setup and run this command.
+To run all 56 tests together, use the same setup and run this command.
 
 ```sh
 node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/browser.cjs tests/host-browser.cjs
