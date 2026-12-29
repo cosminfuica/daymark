@@ -141,6 +141,12 @@ test('dated ended periods keep their own history, prices and reminders without c
   assert.equal(L.describe(recent,day).open,true);
   assert.throws(()=>L.change(records,null,{...past,id:'repeat'}),/already listed/);
   assert.deepEqual(L.timeline(records).filter(e=>e.kind==='Ended').map(e=>e.date),[past.ended,recent.ended]);
+  const restarted = {...L.apply(recent,'start',day),plan:'Pro'};
+  const duplicate = {...recent,id:'copy',plan:' PLUS ',service:'codex',account:'WORK@EXAMPLE.COM'};
+  assert.throws(()=>L.change([restarted],null,duplicate),/already listed/);
+  for (const edit of [{ended:day},{plan:'Pro'},{service:'Claude Code'},{account:'home@example.com'}]) {
+    assert.equal(L.change([restarted],null,{...duplicate,...edit}).length,2);
+  }
 });
 
 test('a same-day past period never blocks closing another saved plan or restoring either one',()=>{

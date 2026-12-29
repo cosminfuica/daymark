@@ -298,9 +298,10 @@ const Ledger = (() => {
     }
   }
 
-  function entryKey(record) {
-    const fields = [record.service, record.account, record.plan].map(s => s.trim().toLowerCase());
-    return JSON.stringify([record.status, ...fields, record.status === 'canceled' ? record.start : null, record.ended]);
+  function entryKey(record, period = record) {
+    const fields = [record.service, record.account, period.plan].map(s => s.trim().toLowerCase());
+    if (period.ended) return JSON.stringify(['ended', ...fields, period.start, period.ended]);
+    return JSON.stringify([record.status, ...fields, record.status === 'canceled' ? record.start : null]);
   }
 
   function savedKey(record) {
@@ -335,9 +336,14 @@ const Ledger = (() => {
     if (!updated.service && records.some(r => r.id !== original?.id && accountKey(r.account) === accountKey(updated.account))) {
       throw new Error('That email is already listed. Add a service to it from the overview.');
     }
-    const key = original ? savedKey : entryKey;
-    if (records.some(r => r.id !== original?.id && (r.id === updated.id || key(r) === key(updated)))) {
-      if (updated.ended) throw new Error('This plan is already listed for that account and date range. Edit the existing entry or change the dates.');
+    if (!original && updated.ended) {
+      const period = entryKey(updated);
+      if (records.some(r => [r, ...(r.previous || [])].some(p => p.ended && entryKey(r,p) === period))) {
+        throw new Error('This plan is already listed for that account and date range. Check subscription history or change the dates.');
+      }
+    }
+    const key = savedKey(updated);
+    if (records.some(r => r.id !== original?.id && (r.id === updated.id || savedKey(r) === key))) {
       throw new Error('This plan is already listed for that account. Change the login or edit the existing entry.');
     }
     return original ? records.map(r => r.id === original.id ? updated : r) : [updated, ...records];
