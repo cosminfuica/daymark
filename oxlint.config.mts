@@ -10,7 +10,6 @@ export default defineConfig({
     "eqeqeq": "off",
     "no-empty": "off",
     "no-promise-executor-return": "off",
-    "no-undef": "off",
     "no-unused-vars": "off",
     "quality/no-conditional-empty-object-spread": "off",
     "typescript/no-floating-promises": "off",
@@ -32,7 +31,44 @@ export default defineConfig({
     {
       // Node loads the same catalog that index.html supplies to the classic script.
       files: ["model.js"],
+      globals: { Catalog: "readonly" },
       rules: { "typescript/no-require-imports": ["error", { allow: [String.raw`^\./catalog\.js$`] }] },
+    },
+    // index.html loads these as classic scripts in a fixed order.
+    {
+      files: ["storage.js"],
+      globals: { Ledger: "readonly" },
+    },
+    {
+      files: ["quick-actions.js"],
+      globals: {
+        $: "readonly",
+        view: "readonly",
+        escapeHTML: "readonly",
+        identity: "readonly",
+        Ledger: "readonly",
+        StorageBook: "readonly",
+        dateText: "readonly",
+        render: "readonly",
+        notify: "readonly",
+        icon: "readonly",
+        showRecords: "readonly",
+        suspensionNotice: "readonly",
+      },
+    },
+    {
+      files: ["app.js"],
+      globals: {
+        applyTheme: "readonly",
+        scenes: "readonly",
+        themeMode: "readonly",
+        themePreference: "readonly",
+        icon: "readonly",
+        Catalog: "readonly",
+        Ledger: "readonly",
+        StorageBook: "readonly",
+        setupQuickActions: "readonly",
+      },
     },
   ],
 });
