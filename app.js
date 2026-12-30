@@ -20,7 +20,7 @@ const view = { day: today(), demo: false, records: [], scope: 'all', folded: new
 const quick = setupQuickActions();
 
 function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, c => ({
+  return String(value).replaceAll(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[c]);
 }

@@ -12,7 +12,6 @@ export default defineConfig({
     "typescript/no-misused-promises": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/numeric-separators-style": "off",
-    "unicorn/prefer-string-replace-all": "off",
   },
   overrides: [
     {

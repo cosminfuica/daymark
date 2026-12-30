@@ -77,7 +77,7 @@ const Catalog = (() => {
     ]}
   ];
 
-  const normalize = value => value.trim().toLowerCase().replace(/[-_ ]+/g,'');
+  const normalize = value => value.trim().toLowerCase().replaceAll(/[-_ ]+/g,'');
   const lookup = new Map();
   for (const service of services) {
     for (const label of [service.name,...(service.aliases || [])]) lookup.set(normalize(label),service);
