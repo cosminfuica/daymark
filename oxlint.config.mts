@@ -11,7 +11,6 @@ export default defineConfig({
     "quality/no-conditional-empty-object-spread": "off",
     "typescript/no-floating-promises": "off",
     "typescript/no-misused-promises": "off",
-    "typescript/no-unsafe-unary-minus": "off",
     "typescript/require-array-sort-compare": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/numeric-separators-style": "off",

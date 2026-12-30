@@ -439,7 +439,7 @@ const Ledger = (catalog => {
       ['GitHub Copilot', 'studio@example.com', 'Pro', 89, 10000, 'active', 'yearly']
     ].map(([service, account, plan, days, price, status = 'active', cycle = 'monthly'], i) => ({
       id: 'sample-' + i, service, account, plan, status, cycle, price, currency: 'USD',
-      start: shift(on, -days), withdrawal: '14d', renewal: null, until: null, notes: '',
+      start: shift(on, -Number(days)), withdrawal: '14d', renewal: null, until: null, notes: '',
       ...(status === 'canceled' ? {ended:shift(on,-16)} : {})
     }));
   }
