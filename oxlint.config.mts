@@ -15,7 +15,6 @@ export default defineConfig({
     "typescript/no-unsafe-unary-minus": "off",
     "typescript/require-array-sort-compare": "off",
     "typescript/unbound-method": "off",
-    "typescript/use-unknown-in-catch-callback-variable": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/numeric-separators-style": "off",
     "unicorn/prefer-string-replace-all": "off",

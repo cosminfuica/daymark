@@ -189,8 +189,8 @@ if (require.main === module) {
     const stop = () => app.close().then(()=>process.exit(0));
     process.once('SIGTERM',stop);
     process.once('SIGINT',stop);
-  }).catch(error=>{
-    console.error(new Date().toISOString(),error.message);
+  }).catch(/** @param {unknown} error */ error=>{
+    console.error(new Date().toISOString(),error instanceof Error ? error.message : 'Daymark startup failed.');
     process.exitCode = 1;
   });
 }

@@ -143,7 +143,7 @@ async function main(args) {
 }
 
 process.umask(0o077);
-main(process.argv.slice(2)).catch(error=>{
-  console.error(error.message);
+main(process.argv.slice(2)).catch(/** @param {unknown} error */ error=>{
+  console.error(error instanceof Error ? error.message : 'Daymark command failed.');
   process.exitCode = 1;
 });
