@@ -10,7 +10,6 @@ export default defineConfig({
     "eqeqeq": "off",
     "no-empty": "off",
     "no-promise-executor-return": "off",
-    "no-unused-vars": "off",
     "quality/no-conditional-empty-object-spread": "off",
     "typescript/no-floating-promises": "off",
     "typescript/no-misused-promises": "off",
@@ -38,9 +37,12 @@ export default defineConfig({
     {
       files: ["storage.js"],
       globals: { Ledger: "readonly" },
+      // app.js consumes the script's top-level binding.
+      rules: { "no-unused-vars": ["error", { args: "none", varsIgnorePattern: "^_|^StorageBook$" }] },
     },
     {
       files: ["quick-actions.js"],
+      rules: { "no-unused-vars": ["error", { args: "none", varsIgnorePattern: "^_|^setupQuickActions$" }] },
       globals: {
         $: "readonly",
         view: "readonly",
