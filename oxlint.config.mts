@@ -7,7 +7,6 @@ export default defineConfig({
   ignorePatterns: cloudflare.ignorePatterns,
   rules: {
     "curly": "off",
-    "eqeqeq": "off",
     "typescript/no-floating-promises": "off",
     "typescript/no-misused-promises": "off",
     "unicorn/consistent-function-scoping": "off",

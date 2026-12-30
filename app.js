@@ -185,7 +185,7 @@ function results(byEmail) {
       case 'end': return end;
       case 'deadline': return meta.pending[0] || meta.deadline;
       case 'next': return meta.next;
-      case 'price': return record.price == null ? null : record.price * cycles[record.cycle].perYear;
+      case 'price': return record.price === null || record.price === undefined ? null : record.price * cycles[record.cycle].perYear;
     }
   };
   return matches.sort((a,b) => {
@@ -218,8 +218,8 @@ function emailResults() {
   const list = [...visible];
   if (['email','first','latest','count','end'].includes(view.order)) {
     list.sort((a,b) => {
-      const x = value(a), y = value(b);
-      if (x == null || y == null) return Number(x == null) - Number(y == null);
+      const x = value(a) ?? null, y = value(b) ?? null;
+      if (x === null || y === null) return Number(x === null) - Number(y === null);
       return view.direction * (x < y ? -1 : x > y ? 1 : 0);
     });
   }
@@ -845,7 +845,7 @@ function openEditor(source, mode) {
   automaticStart = another || !record?.start;
   $('start').value = past ? '' : automaticStart ? view.day : record.start;
   $('cycle').value = template?.cycle || 'monthly';
-  manualPrice = record?.price != null;
+  manualPrice = record?.price !== undefined && record.price !== null;
   $('price').value = manualPrice ? String(record.price / 100) : '';
   $('currency').value = template?.currency || (!view.demo && view.records.find(r=>r.currency)?.currency) || 'USD';
   const withdrawal = another || record?.status === 'inactive' ? '14d' : record?.withdrawal || '14d';

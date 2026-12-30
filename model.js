@@ -325,24 +325,24 @@ const Ledger = (catalog => {
         const period = r.previous[i];
         if (!validDate(period?.start) || period.start > next || !text(period.plan,80) || !channel(period.via) ||
             (period.ended && period.until) || [period.ended, period.until].some(
-              d => d != null && (!validDate(d) || d < period.start || d > next))) {
+              d => d !== null && d !== undefined && (!validDate(d) || d < period.start || d > next))) {
           throw new Error('Check the dates of earlier subscriptions.');
         }
         if (period.withdrawal !== undefined) checkWindow(period);
-        if (period.claimed != null && (!validDate(period.claimed) || period.claimed < period.start ||
+        if (period.claimed !== null && period.claimed !== undefined && (!validDate(period.claimed) || period.claimed < period.start ||
             (period.claimed > next && period.claimed > (withdrawalEnd(period) || next)))) {
           throw new Error('Check the earlier withdrawal claim date.');
         }
         next = period.start;
       }
     }
-    if (r.claimed != null && (!validDate(r.claimed) || r.claimed < r.start || r.withdrawal === 'off')) {
+    if (r.claimed !== null && r.claimed !== undefined && (!validDate(r.claimed) || r.claimed < r.start || r.withdrawal === 'off')) {
       throw new Error('The claim needs a withdrawal window and a date on or after signup.');
     }
-    if (r.ended != null && (r.status !== 'canceled' || r.until !== null || !validDate(r.ended) || r.ended < r.start)) {
+    if (r.ended !== null && r.ended !== undefined && (r.status !== 'canceled' || r.until !== null || !validDate(r.ended) || r.ended < r.start)) {
       throw new Error('The end date must be on or after signup.');
     }
-    if (r.pausedRenewal != null && (!r.until || !validDate(r.pausedRenewal) || r.pausedRenewal <= r.start)) {
+    if (r.pausedRenewal !== null && r.pausedRenewal !== undefined && (!r.until || !validDate(r.pausedRenewal) || r.pausedRenewal <= r.start)) {
       throw new Error('Check the billing date saved before renewal stopped.');
     }
     if (r.status === 'inactive') {
