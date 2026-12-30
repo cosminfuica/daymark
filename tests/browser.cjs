@@ -1324,3 +1324,44 @@ test('clearing inside the editor never leaves an obsolete suspension notice over
   assert.equal(await p.locator('[data-suspension]').count(),0);
   assert.equal(await p.locator('#notice:visible').filter({hasText:/suspended/i}).count(),0);
 });
+
+test('a remote warning keeps the focused grip and draft field within a short phone viewport',async t=>{
+  const p = await open(t,390,{viewport:{width:390,height:700},reducedMotion:'reduce'});
+  await add(p,'compact@example.com');
+  await choose(p,p.locator('[data-grab]'),'end');
+  await p.reload();
+  const other = await p.context().newPage();
+  other.setDefaultTimeout(4500);
+  await other.goto(url);
+  async function checkPosition(selector) {
+    const visible = await p.locator(selector+':focus').evaluate(el=>{
+      const rect = el.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight && getComputedStyle(el).outlineStyle !== 'none' &&
+        el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+    });
+    assert.ok(visible,selector+' must have visible keyboard focus');
+  }
+  async function tabTo(selector) {
+    for(let i=0;i<36;i++) {
+      await p.keyboard.press('Tab');
+      if(await p.locator(selector+':focus').count()) return checkPosition(selector);
+    }
+    assert.fail('Could not tab to '+selector);
+  }
+  await tabTo('[data-grab]');
+  await p.keyboard.press('Enter');
+  await p.locator('#action-dock [data-quick=start]').waitFor();
+  await reportSuspension(other,other.locator('#rows tr'));
+  await p.locator('[data-suspension]').waitFor();
+  await checkPosition('[data-grab]');
+  await other.locator('[data-suspension]').click();
+  await other.locator('#accept').click();
+  await p.locator('[data-suspension]').waitFor({state:'detached'});
+  await p.setViewportSize({width:320,height:568});
+  await p.locator('#find-email').click();
+  await p.locator('#use-email').click();
+  await tabTo('#withdrawal');
+  await reportSuspension(other,other.locator('#rows tr'));
+  await p.locator('#suspension-warning').waitFor();
+  await checkPosition('#withdrawal');
+});

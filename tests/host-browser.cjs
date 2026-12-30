@@ -347,6 +347,7 @@ test('suspensions sync into open editors, menus and rankings, including a write 
   const gate = new Promise(resolve=>{release=resolve});
   const pending = new Promise(resolve=>{reached=resolve});
   await a.route('**/api/book',async route=>{
+    if (route.request().headers()['if-none-match']) return route.fulfill({status:304});
     if (route.request().method()==='PUT') { reached(); await gate; }
     await route.continue();
   });
@@ -354,10 +355,13 @@ test('suspensions sync into open editors, menus and rankings, including a write 
   await pending;
   try { await report(); } finally { release(); }
   await a.locator('#edit-error').filter({hasText:'suspended'}).waitFor();
+  assert.equal(await a.locator('#account:focus').count(),1);
+  assert.equal(await a.locator('#known-emails option').count(),0);
   await a.locator('#suspension-warning').waitFor();
   assert.ok(await a.locator('#save').isDisabled());
   assert.equal(await a.locator('#plan').inputValue(),'Plus');
   assert.equal(await a.locator('#active-count').innerText(),'0');
+  await a.unroute('**/api/book');
   await clear();
   await a.locator('#save:enabled').waitFor();
   assert.equal(await a.locator('#edit-error').innerText(),'');
@@ -378,4 +382,26 @@ test('suspensions sync into open editors, menus and rankings, including a write 
   await clear();
   await a.locator('#use-email').waitFor();
   assert.equal(await a.locator('.candidate-email').innerText(),'blocked@example.com');
+});
+
+test('a refused suspension keeps the confirmation usable by keyboard and permits a retry',async t=>{
+  const {visit} = await fixture(t);
+  const p = await visit(390);
+  await start(p,'retry@example.com');
+  await save(p);
+  await p.locator('[data-options]').press('Enter');
+  await p.locator('#suspension').press('Enter');
+  await p.route('**/api/book',route=>route.request().method()==='PUT' ? route.fulfill({status:507}) : route.continue());
+  await p.locator('#accept').press('Enter');
+  await p.locator('#confirm-error').filter({hasText:'could not save'}).waitFor();
+  assert.equal(await p.locator('#keep:focus').count(),1);
+  assert.equal(await p.locator('[data-suspension]').count(),0);
+  await p.unroute('**/api/book');
+  await p.keyboard.press('Tab');
+  assert.equal(await p.locator('#accept:focus').count(),1);
+  await p.keyboard.press('Enter');
+  await p.locator('[data-suspension]').waitFor();
+  await p.reload();
+  await p.locator('[data-suspension]').waitFor();
+  assert.equal(await p.locator('#active-count').innerText(),'1');
 });

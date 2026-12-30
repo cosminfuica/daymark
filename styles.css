@@ -75,6 +75,7 @@ html { background: var(--canvas); color: var(--ink); -webkit-text-size-adjust: 1
 body { margin: 0; font: 450 .9375rem/1.5 Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; }
 body:has(dialog[open]) { overflow: hidden; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+#rows :focus-visible, dialog :focus-visible { scroll-margin-block: 8px; }
 a { color: var(--focus); text-underline-offset: .2em; text-decoration-thickness: .075em; }
 a, button, select { touch-action: manipulation; cursor: pointer; }
 h1, h2, p, dl, dd { margin: 0; }

@@ -10,14 +10,14 @@ Install Node.js 24 or newer. From the project root, run the 37 tests for dates, 
 node --test tests/*.test.cjs
 ```
 
-The other 45 tests use Google Chrome and the Playwright library. If you already have Playwright on the Node module path, skip the installation command.
+The other 47 tests use Google Chrome and the Playwright library. If you already have Playwright on the Node module path, skip the installation command.
 
 ```sh
 npm install --no-save --package-lock=false playwright
 node --test --test-concurrency=1 --test-timeout=45000 tests/browser.cjs tests/host-browser.cjs
 ```
 
-To run all 82 tests together, use the same setup and run this command.
+To run all 84 tests together, use the same setup and run this command.
 
 ```sh
 node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/browser.cjs tests/host-browser.cjs

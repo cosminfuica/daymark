@@ -83,6 +83,12 @@ function sharedBook(encode) {
     }
   }
 
+  function showSnapshot(next) {
+    if (next.tag === revision) return;
+    onChange(next.records);
+    revision = next.tag;
+  }
+
   async function refresh() {
     if (checking || writing || document.hidden) return;
     checking = true;
@@ -91,10 +97,7 @@ function sharedBook(encode) {
       const response = await request({headers:revision ? {'If-None-Match':revision} : {}});
       const next = response.status === 304 && revision ? null : await snapshot(response);
       if (started !== generation) return;
-      if (next) {
-        onChange(next.records);
-        revision = next.tag;
-      }
+      if (next) showSnapshot(next);
       report();
     } catch (error) {
       if (started === generation) report(error);
@@ -124,7 +127,15 @@ function sharedBook(encode) {
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         const current = await snapshot(await request());
-        const records = update(current.records);
+        let records;
+        try {
+          records = update(current.records);
+        } catch (error) {
+          // A newer report can invalidate this draft before the next background refresh.
+          showSnapshot(current);
+          report();
+          throw error;
+        }
         const response = await request({method:'PUT',body:encode(records),
           headers:{'Content-Type':'application/json','If-Match':current.tag}});
         if (response.status === 412) continue;

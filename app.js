@@ -370,6 +370,7 @@ function showRecords(records, animate = false) {
       if (!$('confirm').open) ($(focused.id) || $('suspension')).focus();
     }
   }
+  if (document.activeElement.matches(':focus-visible')) document.activeElement.scrollIntoView({block:'nearest'});
 }
 
 function load() {
@@ -574,6 +575,7 @@ function ask(title, details, accept, cancel, action) {
       $('keep').disabled = $('accept').disabled = false;
       $('accept').textContent = accept;
       $('accept').style.minWidth = '';
+      if ($('confirm').open) $('keep').focus();
     }
   };
   $('confirm').showModal();
@@ -1067,10 +1069,13 @@ form.onsubmit = async event => {
     $('edit-error').scrollIntoView({block:'nearest'});
   } finally {
     saving = $('save').disabled = false;
-    if ($('editor').open) refreshSuspension();
     form.inert = false;
     $('save').textContent = label;
     $('save').style.minWidth = '';
+    if ($('editor').open) {
+      refreshSuspension();
+      ($('save').disabled ? $('account') : $('save')).focus();
+    }
   }
 };
 
