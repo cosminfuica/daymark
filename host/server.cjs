@@ -25,7 +25,7 @@ function openBook(file,owner) {
       .run(owner,randomUUID(),JSON.stringify({version:1,records:[]}));
     const query = db.prepare('SELECT owner, revision, data FROM book WHERE id=1');
     const initial = query.get();
-    if (initial.owner !== owner) throw new Error('This Daymark book belongs to a different Tailscale owner.');
+    if (initial.owner !== owner) { throw new Error('This Daymark book belongs to a different Tailscale owner.'); }
     Ledger.parseBackup(initial.data);
     const replace = db.prepare('UPDATE book SET revision=?, data=? WHERE id=1 AND revision=?');
     return {
@@ -47,7 +47,7 @@ function publicFiles() {
     '.html':'text/html; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'};
   const names = ['index.html','app.js','styles.css','icons.js','catalog.js','storage.js','model.js','quick-actions.js'];
   for (const asset of fs.readdirSync(path.join(root,'assets'),{withFileTypes:true})) {
-    if (asset.isFile() && /\.(svg|woff2|webp)$/.test(asset.name)) names.push('assets/'+asset.name);
+    if (asset.isFile() && /\.(svg|woff2|webp)$/.test(asset.name)) { names.push('assets/'+asset.name); }
   }
   const files = new Map();
   for (const name of names) {
@@ -73,20 +73,20 @@ async function bookRequest(req,res,book) {
     const {revision,data} = book.read();
     const tag = '"'+revision+'"';
     res.setHeader('ETag',tag);
-    if (req.headers['if-none-match'] === tag) return respond(res,304);
+    if (req.headers['if-none-match'] === tag) { return respond(res,304); }
     return respond(res,200,data,'application/json');
   }
-  if (req.method !== 'PUT') return respond(res,405);
-  if (req.headers.origin !== 'http://'+req.headers.host) return respond(res,403);
+  if (req.method !== 'PUT') { return respond(res,405); }
+  if (req.headers.origin !== 'http://'+req.headers.host) { return respond(res,403); }
   const match = req.headers['if-match'];
-  if (!match) return respond(res,428);
-  if (req.headers['content-type']?.split(';')[0] !== 'application/json') return respond(res,415);
-  if (Number(req.headers['content-length']) > maxBytes) return respond(res,413);
+  if (!match) { return respond(res,428); }
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') { return respond(res,415); }
+  if (Number(req.headers['content-length']) > maxBytes) { return respond(res,413); }
   let length = 0;
   const chunks = [];
   for await (const chunk of req) {
     length += chunk.length;
-    if (length > maxBytes) return respond(res,413);
+    if (length > maxBytes) { return respond(res,413); }
     chunks.push(chunk);
   }
   let data;
@@ -94,12 +94,12 @@ async function bookRequest(req,res,book) {
     const text = new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
     data = JSON.stringify({version:1,records:Ledger.parseBackup(text)});
   } catch { return respond(res,400); }
-  if (Buffer.byteLength(data) > maxBytes) return respond(res,413);
-  if (!/^"[0-9a-f-]{36}"$/.test(match)) return respond(res,412);
+  if (Buffer.byteLength(data) > maxBytes) { return respond(res,413); }
+  if (!/^"[0-9a-f-]{36}"$/.test(match)) { return respond(res,412); }
   let revision;
   try { revision = book.save(match.slice(1,-1),data); }
   catch { return respond(res,507); }
-  if (!revision) return respond(res,412);
+  if (!revision) { return respond(res,412); }
   res.setHeader('ETag','"'+revision+'"');
   respond(res,200,data,'application/json');
 }
@@ -114,7 +114,7 @@ async function startServer({file,port,network,owner=network?.owner || 'local'}) 
   const info = {app:'Daymark',pid:process.pid};
   let closed = false;
   async function close() {
-    if (closed) return;
+    if (closed) { return; }
     closed = true;
     await Promise.all(servers.map(server=>new Promise(resolve=>{
       server.close(resolve);
@@ -124,30 +124,30 @@ async function startServer({file,port,network,owner=network?.owner || 'local'}) 
   }
   async function listen(address,names,authorize) {
     const authorized = new WeakMap();
-    const server = http.createServer({requestTimeout:15000,headersTimeout:10000},(req,res)=>{
+    const server = http.createServer({requestTimeout:15_000,headersTimeout:10_000},(req,res)=>{
       res.setHeader('Cache-Control','no-store');
       res.setHeader('X-Content-Type-Options','nosniff');
       res.setHeader('Content-Security-Policy',policy);
       res.setHeader('Referrer-Policy','same-origin');
       res.setHeader('Cross-Origin-Resource-Policy','same-origin');
       handle(req,res).catch(()=>{
-        if (!res.headersSent && !res.destroyed) respond(res,503,'Daymark is unavailable.');
+        if (!res.headersSent && !res.destroyed) { respond(res,503,'Daymark is unavailable.'); }
       });
     });
     async function handle(req,res) {
       const host = req.headers.host;
-      if (!names.some(n=>n && host===n+':'+port)) return respond(res,403);
-      if (req.headers.origin && req.headers.origin !== 'http://'+host) return respond(res,403);
+      if (!names.some(n=>n && host===n+':'+port)) { return respond(res,403); }
+      if (req.headers.origin && req.headers.origin !== 'http://'+host) { return respond(res,403); }
       if (authorize) {
-        if (!authorized.has(req.socket)) authorized.set(req.socket,authorize(req.socket).catch(()=>false));
-        if (!await authorized.get(req.socket)) return respond(res,403,'Use a device on your own Tailscale account.');
+        if (!authorized.has(req.socket)) { authorized.set(req.socket,authorize(req.socket).catch(()=>false)); }
+        if (!await authorized.get(req.socket)) { return respond(res,403,'Use a device on your own Tailscale account.'); }
       }
       const route = req.url.split('?')[0];
-      if (route === '/api/book') return bookRequest(req,res,book);
-      if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res,405);
-      if (route === '/api/status') return respond(res,200,JSON.stringify(info),'application/json');
+      if (route === '/api/book') { return bookRequest(req,res,book); }
+      if (req.method !== 'GET' && req.method !== 'HEAD') { return respond(res,405); }
+      if (route === '/api/status') { return respond(res,200,JSON.stringify(info),'application/json'); }
       const asset = files.get(route);
-      if (!asset) return respond(res,404);
+      if (!asset) { return respond(res,404); }
       if (asset.gzip) {
         res.setHeader('Vary','Accept-Encoding');
         if (req.headers['accept-encoding']?.split(',').some(value=>value.trim().toLowerCase()==='gzip')) {
@@ -158,7 +158,7 @@ async function startServer({file,port,network,owner=network?.owner || 'local'}) 
       respond(res,200,asset.data,asset.type);
     }
     servers.push(server);
-    server.keepAliveTimeout = 12000;
+    server.keepAliveTimeout = 12_000;
     server.listen(port,address);
     await once(server,'listening');
     port = server.address().port;
@@ -168,7 +168,7 @@ async function startServer({file,port,network,owner=network?.owner || 'local'}) 
     info.localURL = 'http://127.0.0.1:'+port;
     if (network) {
       const {ip,dns,authorize} = network;
-      if (typeof authorize !== 'function') throw new Error('Device checks unavailable.');
+      if (typeof authorize !== 'function') { throw new Error('Device checks unavailable.'); }
       await listen(ip,[ip,dns,dns?.split('.')[0]],authorize);
       info.privateURL = 'http://'+(dns || ip)+':'+port;
       info.ipURL = 'http://'+ip+':'+port;
@@ -189,8 +189,8 @@ if (require.main === module) {
     const stop = () => app.close().then(()=>process.exit(0));
     process.once('SIGTERM',stop);
     process.once('SIGINT',stop);
-  }).catch(error=>{
-    console.error(new Date().toISOString(),error.message);
+  }).catch(/** @param {unknown} error */ error=>{
+    console.error(new Date().toISOString(),error instanceof Error ? error.message : 'Daymark startup failed.');
     process.exitCode = 1;
   });
 }

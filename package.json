@@ -1,0 +1,12 @@
+{
+  "name": "daymark",
+  "private": true,
+  "scripts": {
+    "lint": "oxlint ."
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.4.0",
+    "oxlint": "^1.100.0",
+    "tsrs": "^7.1.0"
+  }
+}

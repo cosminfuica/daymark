@@ -1,7 +1,7 @@
 'use strict';
 
 const Ledger = (catalog => {
-  const day = 86400000;
+  const day = 86_400_000;
   const cycles = {
     monthly: { label: 'Monthly', unit: 'mo', perYear: 12 },
     yearly: { label: 'Yearly', unit: 'yr', perYear: 1 },
@@ -32,32 +32,32 @@ const Ledger = (catalog => {
     return iso(Date.UTC(year, month - 1 + count, Math.min(d, last)));
   }
 
+  function months(date) { return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)); }
   function nextRenewal(record, from) {
-    if (record.status !== 'active') return null;
+    if (record.status !== 'active') { return null; }
     const anchor = record.renewal || record.start;
     const first = record.renewal ? 0 : 1;
     if (record.cycle === 'weekly') {
       return shift(anchor, 7 * Math.max(first, Math.ceil(distance(anchor, from) / 7)));
     }
     const interval = 12 / cycles[record.cycle].perYear;
-    const months = date => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
     const offset = Math.max(first, Math.floor((months(from) - months(anchor)) / interval)) * interval;
     const date = addMonths(anchor, offset);
     return date < from ? addMonths(anchor, offset + interval) : date;
   }
 
   function withdrawalEnd(period) {
-    if (!period.withdrawal || period.withdrawal === 'off') return null;
+    if (!period.withdrawal || period.withdrawal === 'off') { return null; }
     return period.withdrawal === '14d' ? shift(period.start, 14) : period.withdrawal;
   }
 
   function describe(record, on) {
     let state = 'Active';
-    if (record.status === 'suspended') state = 'Suspended';
-    else if (record.status === 'inactive') state = 'Inactive';
-    else if (record.status === 'canceled' && (!record.until || record.until < on)) state = 'Canceled';
-    else if (record.start > on) state = 'Scheduled';
-    else if (record.status === 'canceled') state = 'Ending';
+    if (record.status === 'suspended') { state = 'Suspended'; }
+    else if (record.status === 'inactive') { state = 'Inactive'; }
+    else if (record.status === 'canceled' && (!record.until || record.until < on)) { state = 'Canceled'; }
+    else if (record.start > on) { state = 'Scheduled'; }
+    else if (record.status === 'canceled') { state = 'Ending'; }
     const deadline = withdrawalEnd(record);
     const remaining = deadline ? distance(on, deadline) : null;
     const open = !record.claimed && deadline !== null && remaining >= 0 && record.start <= on;
@@ -65,13 +65,13 @@ const Ledger = (catalog => {
     const pending = open ? [deadline] : [];
     record.previous?.forEach((period,index) => {
       const end = withdrawalEnd(period);
-      if (!end || end < on || period.start > on) return;
+      if (!end || end < on || period.start > on) { return; }
       earlier.push({index,start:period.start,deadline:end,claimed:period.claimed});
-      if (!period.claimed) pending.push(end);
+      if (!period.claimed) { pending.push(end); }
     });
     return {
       state, deadline, remaining, access: state === 'Active' || state === 'Ending',
-      open, earlier, pending:pending.sort(), next: nextRenewal(record, on)
+      open, earlier, pending:pending.sort((a,b) => a.localeCompare(b)), next: nextRenewal(record, on)
     };
   }
 
@@ -81,9 +81,9 @@ const Ledger = (catalog => {
     for (const record of records) {
       const current = describe(record, on);
       open += current.pending.length;
-      if (current.access) active++;
-      if (current.state !== 'Active') continue;
-      if (record.price === null) unknown++;
+      if (current.access) { active++; }
+      if (current.state !== 'Active') { continue; }
+      if (record.price === null) { unknown++; }
       else {
         const { currency, price, cycle } = record;
         totals.set(currency, (totals.get(currency) || 0) + price * cycles[cycle].perYear);
@@ -106,9 +106,9 @@ const Ledger = (catalog => {
   }
 
   function startsAccess(original, updated, on) {
-    if (!currentOrScheduled(updated,on)) return false;
-    if (!original || !sameLogin(original,updated) || !currentOrScheduled(original,on)) return true;
-    if (updated.status === 'active' && original.status !== 'active') return true;
+    if (!currentOrScheduled(updated,on)) { return false; }
+    if (!original || !sameLogin(original,updated) || !currentOrScheduled(original,on)) { return true; }
+    if (updated.status === 'active' && original.status !== 'active') { return true; }
     return updated.start !== original.start && (updated.start >= on || original.start > on);
   }
 
@@ -116,30 +116,30 @@ const Ledger = (catalog => {
     const groups = new Map();
     for (const record of records) {
       const key = accountKey(record.account);
-      if (!groups.has(key)) groups.set(key, {key, email:record.account.trim(), records:[], suspensions:[]});
+      if (!groups.has(key)) { groups.set(key, {key, email:record.account.trim(), records:[], suspensions:[]}); }
       const group = groups.get(key);
-      if (record.status === 'suspended') group.suspensions.push(record);
-      else group.records.push(record);
+      if (record.status === 'suspended') { group.suspensions.push(record); }
+      else { group.records.push(record); }
     }
     return Array.from(groups.values(), group => {
       const services = new Set(), active = new Set(), dates = [];
       for (const r of group.records) {
-        if (!r.service) continue;
+        if (!r.service) { continue; }
         const name = catalog.serviceKey(r.service);
         services.add(name);
-        if (describe(r, on).access) active.add(name);
+        if (describe(r, on).access) { active.add(name); }
         for (const period of [...(r.previous || []), r]) {
-          if (period.start && period.start <= on) dates.push(period.start);
+          if (period.start && period.start <= on) { dates.push(period.start); }
         }
       }
-      dates.sort();
+      dates.sort((a,b) => a.localeCompare(b));
       return {...group, active:active.size, total:services.size, stats:summarize(group.records, on),
         first:dates[0] || null, latest:dates.at(-1) || null};
     });
   }
 
   function endedOn(period, on) {
-    if (period.ended && period.ended <= on) return period.ended;
+    if (period.ended && period.ended <= on) { return period.ended; }
     return period.until && period.until < on ? period.until : null;
   }
 
@@ -147,8 +147,8 @@ const Ledger = (catalog => {
     let latest = null;
     for (const period of [...(record.previous || []), record]) {
       const end = endedOn(period,on);
-      if (!end || (from && end < from) || (to && end > to)) continue;
-      if (!latest || end > latest) latest = end;
+      if (!end || (from && end < from) || (to && end > to)) { continue; }
+      if (!latest || end > latest) { latest = end; }
     }
     return latest;
   }
@@ -161,20 +161,20 @@ const Ledger = (catalog => {
     const wanted = catalog.serviceKey(service);
     const choices = [];
     accounts(records,on).forEach(({key,email,records,active,suspensions},index) => {
-      if ((idleOnly && active) || suspensions.some(r=>catalog.serviceKey(r.service) === wanted)) return;
+      if ((idleOnly && active) || suspensions.some(r=>catalog.serviceKey(r.service) === wanted)) { return; }
       let latest = null, lastStart = '', unknown = '';
       for (const record of records) {
-        if (!record.start || catalog.serviceKey(record.service) !== wanted) continue;
-        if (currentOrScheduled(record,on)) return;
+        if (!record.start || catalog.serviceKey(record.service) !== wanted) { continue; }
+        if (currentOrScheduled(record,on)) { return; }
         const end = endedOn(record,on);
         if (!end) {
-          if (record.start > unknown) unknown = record.start;
+          if (record.start > unknown) { unknown = record.start; }
           continue;
         }
-        if (record.start > lastStart) lastStart = record.start;
-        if (!latest || end > latest.end) latest = {key,email,index,record,end,active};
+        if (record.start > lastStart) { lastStart = record.start; }
+        if (!latest || end > latest.end) { latest = {key,email,index,record,end,active}; }
       }
-      if (latest && unknown < lastStart) choices.push(latest);
+      if (latest && unknown < lastStart) { choices.push(latest); }
     });
     return choices.sort((a,b) => a.end.localeCompare(b.end) || a.key.localeCompare(b.key));
   }
@@ -184,8 +184,8 @@ const Ledger = (catalog => {
     for (const record of records) {
       for (const p of [...(record.previous || []), record]) {
         const add = (date, kind) => {
-          if (date) result.push({record,date,kind,plan:p.plan,via:p.via,past:p !== record,
-            deadline:kind === 'Subscribed' && !p.claimed ? withdrawalEnd(p) : null});
+          if (date) { result.push({record,date,kind,plan:p.plan,via:p.via,past:p !== record,
+            deadline:kind === 'Subscribed' && !p.claimed ? withdrawalEnd(p) : null}); }
         };
         add(p.start, 'Subscribed');
         add(p.claimed, 'Withdrawal claimed');
@@ -215,16 +215,16 @@ const Ledger = (catalog => {
   }
 
   function actions(record, on) {
-    if (!record.service || record.status === 'suspended') return [];
+    if (!record.service || record.status === 'suspended') { return []; }
     const {state, deadline, earlier} = describe(record, on);
     const choices = state === 'Active' ? ['stop','end'] : state === 'Ending' ? ['resume','end'] : ['start'];
-    if (deadline && record.start <= on) choices.push(record.claimed ? 'unclaim' : 'claim');
-    for (const period of earlier) choices.push((period.claimed ? 'unclaim-' : 'claim-') + period.index);
+    if (deadline && record.start <= on) { choices.push(record.claimed ? 'unclaim' : 'claim'); }
+    for (const period of earlier) { choices.push((period.claimed ? 'unclaim-' : 'claim-') + period.index); }
     return choices;
   }
 
   function apply(record, action, on) {
-    if (!validDate(on) || !actions(record, on).includes(action)) throw new Error('This action is no longer available.');
+    if (!validDate(on) || !actions(record, on).includes(action)) { throw new Error('This action is no longer available.'); }
     const updated = {...record};
     const [name, index] = action.split('-');
     switch (name) {
@@ -232,10 +232,10 @@ const Ledger = (catalog => {
         if (record.start && record.start <= on) {
           const period = {start:record.start, plan:record.plan, ended:record.ended || null,
             until:record.until, claimed:record.claimed || null, withdrawal:record.withdrawal};
-          if (record.via) period.via = record.via;
+          if (record.via) { period.via = record.via; }
           updated.previous = [...(record.previous || []), period];
         }
-        if (record.status === 'inactive' && catalog.plan(record.service,record.plan)?.free) updated.plan = '';
+        if (record.status === 'inactive' && catalog.plan(record.service,record.plan)?.free) { updated.plan = ''; }
         updated.status = 'active';
         updated.start = on;
         updated.withdrawal = record.status !== 'inactive' && record.withdrawal === 'off' ? 'off' : '14d';
@@ -249,7 +249,7 @@ const Ledger = (catalog => {
         const last = shift(nextRenewal(record, on), -1);
         updated.status = 'canceled';
         updated.until = last < on ? on : last;
-        if (record.renewal) updated.pausedRenewal = record.renewal;
+        if (record.renewal) { updated.pausedRenewal = record.renewal; }
         updated.renewal = null;
         break;
       }
@@ -260,7 +260,7 @@ const Ledger = (catalog => {
         delete updated.pausedRenewal;
         const due = shift(record.until, 1);
         const scheduled = nextRenewal(updated, on);
-        if (scheduled !== due && !(scheduled === on && record.until === on)) updated.renewal = due;
+        if (scheduled !== due && !(scheduled === on && record.until === on)) { updated.renewal = due; }
         break;
       }
       case 'end':
@@ -276,8 +276,8 @@ const Ledger = (catalog => {
           updated.previous = [...record.previous];
           period = updated.previous[index] = {...record.previous[index]};
         }
-        if (name === 'claim') period.claimed = on;
-        else delete period.claimed;
+        if (name === 'claim') { period.claimed = on; }
+        else { delete period.claimed; }
         break;
       }
     }
@@ -285,8 +285,8 @@ const Ledger = (catalog => {
   }
 
   function priceCents(value) {
-    if (value === '') return null;
-    if (!/^\d{1,7}([.,]\d{1,2})?$/.test(value)) throw new Error('Enter a nonnegative amount with up to two decimals.');
+    if (value === '') { return null; }
+    if (!/^\d{1,7}([.,]\d{1,2})?$/.test(value)) { throw new Error('Enter a nonnegative amount with up to two decimals.'); }
     const [whole, fraction = ''] = value.split(/[.,]/);
     return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
   }
@@ -296,10 +296,11 @@ const Ledger = (catalog => {
       Number.isFinite(Date.parse(value)) && iso(value) === value;
   }
 
+  function channel(value) { return value === undefined || typeof value === 'string' && Object.hasOwn(catalog.channels,value); }
+  function text(value, limit, required = false) {
+    return typeof value === 'string' && value.length <= limit && (!required || value.trim().length > 0);
+  }
   function checkRecord(r) {
-    const channel = value => value === undefined || typeof value === 'string' && Object.hasOwn(catalog.channels,value);
-    const text = (value, limit, required = false) => typeof value === 'string' &&
-      value.length <= limit && (!required || value.trim().length > 0);
     if (!r || typeof r.id !== 'string' || !/^[\w-]{1,64}$/.test(r.id) || !text(r.account,180,true)) {
       throw new Error('Check the entry ID and account.');
     }
@@ -319,30 +320,30 @@ const Ledger = (catalog => {
       throw new Error('Check the service, account, plan and billing details.');
     }
     if (r.previous !== undefined) {
-      if (!Array.isArray(r.previous) || !r.start) throw new Error('Invalid subscription history.');
+      if (!Array.isArray(r.previous) || !r.start) { throw new Error('Invalid subscription history.'); }
       let next = r.start;
       for (let i = r.previous.length - 1; i >= 0; i--) {
         const period = r.previous[i];
         if (!validDate(period?.start) || period.start > next || !text(period.plan,80) || !channel(period.via) ||
             (period.ended && period.until) || [period.ended, period.until].some(
-              d => d != null && (!validDate(d) || d < period.start || d > next))) {
+              d => d !== null && d !== undefined && (!validDate(d) || d < period.start || d > next))) {
           throw new Error('Check the dates of earlier subscriptions.');
         }
-        if (period.withdrawal !== undefined) checkWindow(period);
-        if (period.claimed != null && (!validDate(period.claimed) || period.claimed < period.start ||
+        if (period.withdrawal !== undefined) { checkWindow(period); }
+        if (period.claimed !== null && period.claimed !== undefined && (!validDate(period.claimed) || period.claimed < period.start ||
             (period.claimed > next && period.claimed > (withdrawalEnd(period) || next)))) {
           throw new Error('Check the earlier withdrawal claim date.');
         }
         next = period.start;
       }
     }
-    if (r.claimed != null && (!validDate(r.claimed) || r.claimed < r.start || r.withdrawal === 'off')) {
+    if (r.claimed !== null && r.claimed !== undefined && (!validDate(r.claimed) || r.claimed < r.start || r.withdrawal === 'off')) {
       throw new Error('The claim needs a withdrawal window and a date on or after signup.');
     }
-    if (r.ended != null && (r.status !== 'canceled' || r.until !== null || !validDate(r.ended) || r.ended < r.start)) {
+    if (r.ended !== null && r.ended !== undefined && (r.status !== 'canceled' || r.until !== null || !validDate(r.ended) || r.ended < r.start)) {
       throw new Error('The end date must be on or after signup.');
     }
-    if (r.pausedRenewal != null && (!r.until || !validDate(r.pausedRenewal) || r.pausedRenewal <= r.start)) {
+    if (r.pausedRenewal !== null && r.pausedRenewal !== undefined && (!r.until || !validDate(r.pausedRenewal) || r.pausedRenewal <= r.start)) {
       throw new Error('Check the billing date saved before renewal stopped.');
     }
     if (r.status === 'inactive') {
@@ -351,7 +352,7 @@ const Ledger = (catalog => {
       }
       return;
     }
-    if (!validDate(r.start)) throw new Error('Enter a valid subscription date between 1900 and 2199.');
+    if (!validDate(r.start)) { throw new Error('Enter a valid subscription date between 1900 and 2199.'); }
     if (r.renewal !== null && (r.status !== 'active' || !validDate(r.renewal) || r.renewal <= r.start)) {
       throw new Error('The renewal must be after the subscription date.');
     }
@@ -362,7 +363,7 @@ const Ledger = (catalog => {
   }
 
   function checkWindow(r) {
-    if (r.claimed && r.withdrawal === 'off') throw new Error('A claim needs a withdrawal window.');
+    if (r.claimed && r.withdrawal === 'off') { throw new Error('A claim needs a withdrawal window.'); }
     if (!['14d', 'off'].includes(r.withdrawal) && (!validDate(r.withdrawal) || r.withdrawal < r.start)) {
       throw new Error('The withdrawal date must be on or after the subscription date.');
     }
@@ -370,23 +371,23 @@ const Ledger = (catalog => {
 
   function entryKey(record, period = record) {
     const fields = [record.service, record.account, period.plan].map(s => s.trim().toLowerCase());
-    if (period.ended) return JSON.stringify(['ended', ...fields, period.start, period.ended]);
+    if (period.ended) { return JSON.stringify(['ended', ...fields, period.start, period.ended]); }
     return JSON.stringify([record.status, ...fields, record.status === 'canceled' ? record.start : null]);
   }
 
   function savedKey(record) {
-    if (record.status === 'suspended') return JSON.stringify(['suspended',accountKey(record.account),catalog.serviceKey(record.service)]);
+    if (record.status === 'suspended') { return JSON.stringify(['suspended',accountKey(record.account),catalog.serviceKey(record.service)]); }
     // Two separately saved plans can start and end on the same day.
     return record.ended ? record.id : entryKey(record);
   }
 
   function parseBackup(text) {
     const backup = JSON.parse(text);
-    if (backup?.version !== 1 || !Array.isArray(backup.records)) throw new Error('Choose a Daymark backup.');
+    if (backup?.version !== 1 || !Array.isArray(backup.records)) { throw new Error('Choose a Daymark backup.'); }
     const ids = new Set(), keys = new Set();
     for (const r of backup.records) {
       checkRecord(r);
-      if (ids.has(r.id) || keys.has(savedKey(r))) throw new Error('There are duplicate subscriptions in this backup.');
+      if (ids.has(r.id) || keys.has(savedKey(r))) { throw new Error('There are duplicate subscriptions in this backup.'); }
       ids.add(r.id);
       keys.add(savedKey(r));
     }
@@ -402,11 +403,11 @@ const Ledger = (catalog => {
     if (original && JSON.stringify(records.find(r => r.id === original.id)) !== JSON.stringify(original)) {
       throw new Error('This entry changed in another tab or on another device. Reopen it to see the latest version.');
     }
-    if (!updated) return records.filter(r => r.id !== original.id);
+    if (!updated) { return records.filter(r => r.id !== original.id); }
     checkRecord(updated);
     const report = suspension(records,updated);
     if (report) {
-      if (updated.status === 'suspended') throw new Error('This email is already marked suspended for this service.');
+      if (updated.status === 'suspended') { throw new Error('This email is already marked suspended for this service.'); }
       if (startsAccess(original,updated,on) && (!original || report.id !== undoReportId)) {
         throw new Error('This email is suspended for this service. Choose another email or clear the suspension once access returns.');
       }
@@ -424,23 +425,23 @@ const Ledger = (catalog => {
     if (records.some(r => r.id !== original?.id && (r.id === updated.id || savedKey(r) === key))) {
       throw new Error('This plan is already listed for that account. Change the login or edit the existing entry.');
     }
-    if (original) return records.map(r => r.id === original.id ? updated : r);
+    if (original) { return records.map(r => r.id === original.id ? updated : r); }
     return updated.status === 'suspended' ? [...records,updated] : [updated, ...records];
   }
 
   function samples(on) {
     return [
       ['Codex', 'alex@work.example', 'Plus', 11, 2000],
-      ['Claude Code', 'alex@personal.example', 'Max', 8, 10000],
+      ['Claude Code', 'alex@personal.example', 'Max', 8, 10_000],
       ['Antigravity', 'studio@example.com', 'Pro', 3, 1999],
       ['Cursor', 'alex@work.example', 'Pro', 24, 2000],
       ['Claude Code', 'lab@example.com', 'Pro', 68, 2000],
       ['Codex', 'personal@example.com', 'Plus', 46, 2000, 'canceled'],
-      ['GitHub Copilot', 'studio@example.com', 'Pro', 89, 10000, 'active', 'yearly']
+      ['GitHub Copilot', 'studio@example.com', 'Pro', 89, 10_000, 'active', 'yearly']
     ].map(([service, account, plan, days, price, status = 'active', cycle = 'monthly'], i) => ({
       id: 'sample-' + i, service, account, plan, status, cycle, price, currency: 'USD',
-      start: shift(on, -days), withdrawal: '14d', renewal: null, until: null, notes: '',
-      ...(status === 'canceled' ? {ended:shift(on,-16)} : {})
+      start: shift(on, -Number(days)), withdrawal: '14d', renewal: null, until: null, notes: '',
+      ...(status === 'canceled' ? {ended:shift(on,-16)} : null)
     }));
   }
 
@@ -449,4 +450,4 @@ const Ledger = (catalog => {
     priceCents, parseBackup, merge, change, samples };
 })(typeof module === 'undefined' ? Catalog : require('./catalog.js'));
 
-if (typeof module !== 'undefined') module.exports = Ledger;
+if (typeof module !== 'undefined') { module.exports = Ledger; }

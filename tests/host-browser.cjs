@@ -24,7 +24,7 @@ async function fixture(t) {
     page.setDefaultTimeout(7500);
     page.on('pageerror',error=>errors.push(error.message));
     page.on('request',req=>{
-      if(!req.url().startsWith(url+'/') && !req.url().startsWith('file:')) errors.push(req.url());
+      if(!req.url().startsWith(url+'/') && !req.url().startsWith('file:')) { errors.push(req.url()); }
     });
     devices.push(page);
     await page.goto(source);
@@ -91,7 +91,7 @@ test('overlapping saves keep independent entries and reject conflicting drafts',
   let waiting=0;
   const collide = async route=>{
     if (route.request().method()==='PUT' && ++waiting<=2) {
-      if(waiting===2) releases();
+      if(waiting===2) { releases(); }
       await gate;
     }
     await route.continue();
@@ -100,8 +100,7 @@ test('overlapping saves keep independent entries and reject conflicting drafts',
   await Promise.all([save(a),save(b)]);
   assert.equal(waiting,3);
   await Promise.all([a,b].map(p=>p.locator('article').nth(1).waitFor()));
-  const edit = p=>p.locator('article').filter({hasText:'one@example.com'}).locator('[data-edit]').click();
-  await Promise.all([edit(a),edit(b)]);
+  await Promise.all([a,b].map(p=>p.locator('article').filter({hasText:'one@example.com'}).locator('[data-edit]').click()));
   await a.locator('#plan').selectOption('__custom__');
   await a.locator('#custom-plan').fill('Confirmed');
   await b.locator('#plan').selectOption('__custom__');
@@ -187,7 +186,7 @@ test('a background read completing late cannot replace a newer acknowledged edit
   const complete = new Promise(resolve=>{done=resolve});
   let captured = false;
   await p.route('**/api/book',async route=>{
-    if (captured || !route.request().headers()['if-none-match']) return route.continue();
+    if (captured || !route.request().headers()['if-none-match']) { return route.continue(); }
     captured = true;
     const response = await route.fetch({headers:{'if-none-match':'"earlier"'}});
     assert.equal(response.status(),200);
@@ -204,7 +203,7 @@ test('a background read completing late cannot replace a newer acknowledged edit
     await p.getByRole('heading',{name:'fresh@example.com'}).waitFor();
   } finally {release()}
   await complete;
-  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  await p.evaluate(()=>new Promise(resolve=>{ requestAnimationFrame(()=>requestAnimationFrame(resolve)); }));
   assert.equal(await p.locator('#rows h2').innerText(),'fresh@example.com');
   await p.reload();
   await p.getByRole('heading',{name:'fresh@example.com'}).waitFor();
@@ -233,13 +232,13 @@ test('an import never restores a previously listed entry removed on another devi
   await a.getByRole('heading',{name:'new@example.com'}).waitFor();
   await b.reload();
   await b.getByRole('heading',{name:'new@example.com'}).waitFor();
-  for(const p of [a,b]) assert.deepEqual(await p.locator('#rows h2').allInnerTexts(),['new@example.com']);
+  for(const p of [a,b]) { assert.deepEqual(await p.locator('#rows h2').allInnerTexts(),['new@example.com']); }
 });
 
+const past = page=>page.getByRole('button',{name:'Add past subscription',exact:true});
 test('add a past subscription from an empty list and another from history on a second device', async t=>{
   const {visit} = await fixture(t);
   const a = await visit(), b = await visit(390);
-  const past = page=>page.getByRole('button',{name:'Add past subscription',exact:true});
   assert.equal(await past(a).count(),1);
   await past(a).click();
   assert.equal(await a.locator('#status').inputValue(),'ended');
@@ -264,6 +263,12 @@ test('add a past subscription from an empty list and another from history on a s
     ['Apr 20, 2025','Apr 4, 2025','Mar 5, 2024','Jan 15, 2024']);
 });
 
+async function pickClaude(page) {
+  await page.locator('#find-email').click();
+  await page.locator('#find-service').selectOption('Claude Code');
+  await page.locator('#use-email').waitFor();
+}
+
 test('a shared recommendation refreshes and refuses a stale draft when another device subscribes',async t=>{
   const {visit,stop,restart} = await fixture(t);
   const a = await visit(390), b = await visit();
@@ -277,12 +282,7 @@ test('a shared recommendation refreshes and refuses a stale draft when another d
   await save(a);
   await b.getByRole('heading',{name:'choose@example.com'}).waitFor();
   assert.match(await b.locator('#rows').innerText(),/Apple App Store/);
-  const pick = async p=>{
-    await p.locator('#find-email').click();
-    await p.locator('#find-service').selectOption('Claude Code');
-    await p.locator('#use-email').waitFor();
-  };
-  await pick(a);
+  await pickClaude(a);
   await stop();
   await a.locator('#recommendations').filter({hasText:'Reconnect'}).waitFor();
   assert.equal(await a.locator('#use-email').count(),0);
@@ -291,7 +291,7 @@ test('a shared recommendation refreshes and refuses a stale draft when another d
   await a.locator('#use-email').click();
   assert.equal(await a.locator('#via').inputValue(),'apple');
   await a.locator('#plan').selectOption('Max');
-  await pick(b);
+  await pickClaude(b);
   await b.locator('#use-email').click();
   await save(b);
   await a.locator('#save').click();
@@ -347,7 +347,7 @@ test('suspensions sync into open editors, menus and rankings, including a write 
   const gate = new Promise(resolve=>{release=resolve});
   const pending = new Promise(resolve=>{reached=resolve});
   await a.route('**/api/book',async route=>{
-    if (route.request().headers()['if-none-match']) return route.fulfill({status:304});
+    if (route.request().headers()['if-none-match']) { return route.fulfill({status:304}); }
     if (route.request().method()==='PUT') { reached(); await gate; }
     await route.continue();
   });

@@ -201,7 +201,14 @@ git clone --quiet https://github.com/cosminfuica/daymark.git
 cd daymark
 ```
 
-From the checkout, use Node.js 24 or newer for the model, storage, and host tests:
+Use Node.js 24 or newer. To run the same Oxlint checks as CI, install the development dependencies:
+
+```sh
+npm ci
+npm run lint
+```
+
+The model, storage, and host tests need only Node.js:
 
 ```sh
 node --test tests/*.test.cjs
