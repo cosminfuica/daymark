@@ -107,15 +107,23 @@ async function start(persist) {
     writeConfig();
     launch('bootstrap',domain,plist);
   }
-  for (let i=0;i<65;i++) {
+  const started = performance.now();
+  let prompted = false;
+  for (;;) {
     const info = await addresses(service());
     if (info) {
       if (persist) { enableLogin(); }
       return display(info);
     }
-    await delay(100);
+    const elapsed = performance.now()-started;
+    if (elapsed >= 60_000) { break; }
+    if (!prompted && elapsed >= 5000) {
+      console.error('Still starting Daymark. Check for a macOS prompt asking Node to access the drive containing Daymark.');
+      prompted = true;
+    }
+    await delay(Math.min(prompted ? 500 : 100,60_000-elapsed));
   }
-  throw new Error('Daymark is waiting for its private address or the port is busy. Check '+log);
+  throw new Error('Daymark was not ready after 60 seconds. Run ./daymark status to check again. See '+log);
 }
 
 async function main(args) {
