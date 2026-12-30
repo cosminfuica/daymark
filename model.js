@@ -445,9 +445,11 @@ const Ledger = (catalog => {
       }
     }
     const key = savedKey(updated);
-    // A status change or Undo on a legacy charge does not create a shared plan.
+    // A restart archives the old period even when both signups fall on the same day.
+    const newPeriod = updated.status === 'active' && original?.status !== 'active' &&
+      (original?.start !== updated.start || (updated.previous?.length || 0) > (original?.previous?.length || 0));
     const newPlan = !original || !sameLogin(original,updated) ||
-      original.plan.trim().toLowerCase() !== updated.plan.trim().toLowerCase();
+      original.plan.trim().toLowerCase() !== updated.plan.trim().toLowerCase() || newPeriod;
     const planKey = newPlan && !updated.ended && updated.status !== 'suspended' ? entryKey(updated) : null;
     if (records.some(r => r.id !== original?.id && (r.id === updated.id || savedKey(r) === key ||
         (planKey && r.status !== 'suspended' && entryKey(r) === planKey)))) {

@@ -139,6 +139,22 @@ test('legacy charges under shared names can stop and undo independently without 
   }
 });
 
+test('Start today cannot add another charge for an active shared plan',()=>{
+  for (const [service,alias] of [['Codex','ChatGPT'],['Antigravity','Gemini']]) {
+    const active = {...base,service:alias};
+    for (const period of [
+      {...old,service},
+      {...old,service,start:null,withdrawal:'off'},
+      {...old,service,start:day,ended:day},
+      {...old,service,status:'inactive',ended:null,price:null,start:null,withdrawal:'off'}
+    ]) {
+      const records = roundTrip([active,period]);
+      assert.throws(()=>L.change(records,period,L.apply(period,'start',day),day),/already listed/);
+      assert.equal(L.summarize(records,day).costs[0].monthly,2000);
+    }
+  }
+});
+
 test('a report covers one login across service aliases, plans and stores, including after plan deletion',()=>{
   const next = {...old,id:'next',account:'work+lab@example.com',ended:'2023-02-01'};
   const other = {...old,id:'other',service:'Codex'};
