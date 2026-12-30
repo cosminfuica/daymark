@@ -204,7 +204,7 @@ test('a background read completing late cannot replace a newer acknowledged edit
     await p.getByRole('heading',{name:'fresh@example.com'}).waitFor();
   } finally {release()}
   await complete;
-  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  await p.evaluate(()=>new Promise(resolve=>{ requestAnimationFrame(()=>requestAnimationFrame(resolve)); }));
   assert.equal(await p.locator('#rows h2').innerText(),'fresh@example.com');
   await p.reload();
   await p.getByRole('heading',{name:'fresh@example.com'}).waitFor();
