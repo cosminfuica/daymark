@@ -29,10 +29,7 @@
     <a href="#contributing"><b>Contributing</b></a>
   </p>
 
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/homepage-dark.png">
-    <img src=".github/readme/homepage.png" alt="Daymark sample list: the work email has both Codex and Cursor. Codex has three days left in its estimated withdrawal window." width="100%">
-  </picture>
+https://github.com/user-attachments/assets/40114f31-82dc-452e-b429-0328b8ee287a
 
   <p align="center">
     <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-1-dark.svg"><img src=".github/readme/spec-1-light.svg" alt="First run: Open index.html" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-2-dark.svg"><img src=".github/readme/spec-2-light.svg" alt="Offline storage: Browser profile" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-3-dark.svg"><img src=".github/readme/spec-3-light.svg" alt="Backup file: Plain-text JSON" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-4-dark.svg"><img src=".github/readme/spec-4-light.svg" alt="Service presets: 10 plus custom services" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-5-dark.svg"><img src=".github/readme/spec-5-light.svg" alt="Shared host: macOS" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-6-dark.svg"><img src=".github/readme/spec-6-light.svg" alt="Host runtime: Node.js 24+" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-7-dark.svg"><img src=".github/readme/spec-7-light.svg" alt="Private access: Tailscale" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-8-dark.svg"><img src=".github/readme/spec-8-light.svg" alt="Shared storage: SQLite" width="25%"></picture>
