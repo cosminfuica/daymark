@@ -31,7 +31,7 @@ function service() {
   let output;
   try { output = launch('print',target); }
   catch (error) {
-    if (error.status === 113) return null;
+    if (error.status === 113) { return null; }
     throw error;
   }
   const location = output.match(/^\s*path = (.+)$/m)?.[1];
@@ -42,12 +42,12 @@ function service() {
 }
 
 function atLogin() {
-  if (!fs.lstatSync(login,{throwIfNoEntry:false})?.isSymbolicLink()) return false;
+  if (!fs.lstatSync(login,{throwIfNoEntry:false})?.isSymbolicLink()) { return false; }
   return fs.readlinkSync(login) === plist;
 }
 
 function enableLogin() {
-  if (atLogin()) return;
+  if (atLogin()) { return; }
   fs.mkdirSync(path.dirname(login),{recursive:true});
   fs.symlinkSync(plist,login);
 }
@@ -66,7 +66,7 @@ function writeConfig() {
 }
 
 async function addresses(job) {
-  if (!job?.pid) return null;
+  if (!job?.pid) { return null; }
   try {
     const response = await fetch('http://127.0.0.1:'+port+'/api/status',{signal:AbortSignal.timeout(1000)});
     const data = await response.json();
@@ -81,21 +81,21 @@ async function display(info) {
   console.log('Daymark is running on the Mac mini.');
   console.log('On this Mac             '+info.localURL+'/');
   const current = await network();
-  if (info.ipURL !== 'http://'+current.ip+':'+port) throw new Error('The Tailscale address changed. Run daymark restart.');
+  if (info.ipURL !== 'http://'+current.ip+':'+port) { throw new Error('The Tailscale address changed. Run daymark restart.'); }
   const check = await fetch(info.ipURL+'/api/status',{signal:AbortSignal.timeout(6000)});
   if (!check.ok || (await check.json()).pid !== info.pid) {
     throw new Error('The private address did not respond as expected. Check Tailscale and run daymark restart.');
   }
   console.log('Your Tailscale devices  '+info.privateURL+'/');
-  if (info.ipURL !== info.privateURL) console.log('Private IP fallback     '+info.ipURL+'/');
+  if (info.ipURL !== info.privateURL) { console.log('Private IP fallback     '+info.ipURL+'/'); }
   console.log(atLogin() ? 'Starts at login.' : 'Runs until you stop it or log out.');
 }
 
 async function stop() {
-  if (!service()) return;
+  if (!service()) { return; }
   launch('bootout',target);
   for (let i=0;i<50;i++) {
-    if (!service()) return;
+    if (!service()) { return; }
     await delay(100);
   }
   throw new Error('Still stopping. Check daymark status.');
@@ -110,7 +110,7 @@ async function start(persist) {
   for (let i=0;i<65;i++) {
     const info = await addresses(service());
     if (info) {
-      if (persist) enableLogin();
+      if (persist) { enableLogin(); }
       return display(info);
     }
     await delay(100);
@@ -120,12 +120,12 @@ async function start(persist) {
 
 async function main(args) {
   const [command,option] = args;
-  if (!command || ['help','--help','-h'].includes(command)) return console.log(usage);
-  if (args.length > 1 && !(args.length===2 && command==='start' && option==='--login')) throw new Error(usage);
-  if (command === 'start') return start(option==='--login');
+  if (!command || ['help','--help','-h'].includes(command)) { return console.log(usage); }
+  if (args.length > 1 && !(args.length===2 && command==='start' && option==='--login')) { throw new Error(usage); }
+  if (command === 'start') { return start(option==='--login'); }
   if (command === 'stop') {
     await stop();
-    if (atLogin()) fs.unlinkSync(login);
+    if (atLogin()) { fs.unlinkSync(login); }
     return console.log('Daymark is stopped. Your records are still on this Mac.');
   }
   if (command === 'restart') {
@@ -134,9 +134,9 @@ async function main(args) {
   }
   if (command === 'status') {
     const job = service();
-    if (!job) return console.log('Daymark is stopped. Run daymark start to open it.');
+    if (!job) { return console.log('Daymark is stopped. Run daymark start to open it.'); }
     const info = await addresses(job);
-    if (!info) throw new Error('Daymark is starting or unavailable. Check '+log);
+    if (!info) { throw new Error('Daymark is starting or unavailable. Check '+log); }
     return display(info);
   }
   throw new Error(usage);

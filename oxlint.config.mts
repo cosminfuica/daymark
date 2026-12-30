@@ -5,9 +5,6 @@ export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
   ignorePatterns: cloudflare.ignorePatterns,
-  rules: {
-    "curly": "off",
-  },
   overrides: [
     {
       // The Node host and tests are CommonJS, not ES modules.

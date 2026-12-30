@@ -83,7 +83,7 @@ const Catalog = (() => {
   }
   const lookup = new Map();
   for (const service of services) {
-    for (const label of [service.name,...(service.aliases || [])]) lookup.set(normalize(label),service);
+    for (const label of [service.name,...(service.aliases || [])]) { lookup.set(normalize(label),service); }
   }
   const find = name => lookup.get(normalize(name));
   const serviceKey = name => (find(name)?.name || name.trim()).toLowerCase();
@@ -96,4 +96,4 @@ const Catalog = (() => {
   return {channels,services,find,serviceKey,plan,price};
 })();
 
-if (typeof module !== 'undefined') module.exports = Catalog;
+if (typeof module !== 'undefined') { module.exports = Catalog; }

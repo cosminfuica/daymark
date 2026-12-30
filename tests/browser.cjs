@@ -14,7 +14,7 @@ async function open(t, width = 1440, options = {}) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('request', r => { if (!r.url().startsWith('file:')) errors.push(r.url()); });
+  page.on('request', r => { if (!r.url().startsWith('file:')) { errors.push(r.url()); } });
   t.after(async () => { await page.context().close(); assert.deepEqual(errors, []); });
   await page.clock.setFixedTime(new Date('2026-03-26T14:00Z'));
   page.setDefaultTimeout(4500);
@@ -410,7 +410,7 @@ async function drag(page, handle, action, touch = null) {
   await handle.evaluate(n=>n.scrollIntoView({block:'center'}));
   await page.evaluate(()=>Promise.all(document.getAnimations().map(anim=>anim.finished.catch(()=>{}))));
   const start = await point(handle);
-  if (touch) await dispatch('touchStart',start);
+  if (touch) { await dispatch('touchStart',start); }
   else {
     await page.mouse.move(start.x,start.y);
     await page.mouse.down();
@@ -418,17 +418,17 @@ async function drag(page, handle, action, touch = null) {
   await move({x:start.x+24,y:start.y});
   const dock = page.locator('#action-dock');
   await dock.waitFor();
-  if (action === 'escape') await page.keyboard.press('Escape');
-  else if (action === 'cancel') await move({x:4,y:4});
+  if (action === 'escape') { await page.keyboard.press('Escape'); }
+  else if (action === 'cancel') { await move({x:4,y:4}); }
   else {
     const button = dock.locator(`[data-quick="${action}"]`);
     await move(await point(button));
     await dock.locator('.over').waitFor();
   }
-  if (touch) await dispatch('touchEnd');
-  else await page.mouse.up();
+  if (touch) { await dispatch('touchEnd'); }
+  else { await page.mouse.up(); }
   await dock.waitFor({state:'hidden'});
-  if (!['escape','cancel'].includes(action)) await page.locator('#receipt').waitFor();
+  if (!['escape','cancel'].includes(action)) { await page.locator('#receipt').waitFor(); }
   assert.equal(await page.locator('dialog[open]').count(),0);
 }
 
@@ -570,7 +570,7 @@ test('restart in the editor keeps prior dates corrected before or after changing
       await p.locator('#ended').fill('2026-03-23');
     }
     await p.locator('#status').selectOption('active');
-    if (timing === 'after') await p.locator('#initial').fill('2026-01-03');
+    if (timing === 'after') { await p.locator('#initial').fill('2026-01-03'); }
     await save(p);
     await p.reload();
     await email.locator('[data-history]').click();
@@ -595,7 +595,7 @@ test('filter removal and Undo keep the keyboard on a visible control in both acc
   };
   await p.locator('[data-scope=active]').click();
   for (const folded of [false,true]) {
-    if (folded) await p.locator('#fold-all').click();
+    if (folded) { await p.locator('#fold-all').click(); }
     const target = p.locator('article').filter({hasText:'lab@example.com'}).locator('[data-grab]');
     await target.evaluate(n=>n.scrollIntoView({block:'center'}));
     await target.focus();
@@ -715,7 +715,7 @@ test('a service shortcut logs earlier periods for the same plan without editing 
   assert.equal(await p.locator('#service').inputValue(),active.service);
   assert.equal(await p.locator('#custom-plan').inputValue(),active.plan);
   assert.equal(await p.locator('#status').inputValue(),'ended');
-  for(const field of ['start','ended','notes','price']) assert.equal(await p.locator('#'+field).inputValue(),'');
+  for(const field of ['start','ended','notes','price']) { assert.equal(await p.locator('#'+field).inputValue(),''); }
   await p.locator('#start').fill('2026-03-01');
   await p.locator('#ended').fill('2026-03-05');
   await p.locator('#price').fill('12');
@@ -884,7 +884,7 @@ test('Find email uses the latest service end, offers idle accounts, and opens a 
   assert.equal(await field('plan'),'Pro');
   assert.equal(await field('price'),'20');
   assert.equal(await field('start'),'2026-03-26');
-  for(const name of ['ended','claimed','notes']) assert.equal(await field(name),'');
+  for(const name of ['ended','claimed','notes']) { assert.equal(await field(name),''); }
   await save(p);
   await p.reload();
   await p.locator('#find-email').click();
@@ -1139,7 +1139,7 @@ test('record a suspended login with no subscription, restore it, and keep the em
   await p.locator('#account').fill('flagged@example.com');
   await p.locator('#services').selectOption('GLM');
   await p.locator('#status').selectOption('suspended');
-  for (const id of ['billing','via','plan','more-fields']) assert.equal(await p.locator('#'+id).isVisible(),false);
+  for (const id of ['billing','via','plan','more-fields']) { assert.equal(await p.locator('#'+id).isVisible(),false); }
   await save(p);
   await p.reload();
   assert.equal(await p.locator('#result-count').innerText(),'1 email · 0 plans');
@@ -1344,7 +1344,7 @@ test('a remote warning keeps the focused grip and draft field within a short pho
   async function tabTo(selector) {
     for(let i=0;i<36;i++) {
       await p.keyboard.press('Tab');
-      if(await p.locator(selector+':focus').count()) return checkPosition(selector);
+      if(await p.locator(selector+':focus').count()) { return checkPosition(selector); }
     }
     assert.fail('Could not tab to '+selector);
   }

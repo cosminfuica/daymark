@@ -30,8 +30,8 @@ function dateText(date, short = false) {
 }
 
 function money(amount, currency, full = false) {
-  if (view.private) return '••••';
-  if (amount === null) return 'Not set';
+  if (view.private) { return '••••'; }
+  if (amount === null) { return 'Not set'; }
   return new Intl.NumberFormat('en-US', {
     style: 'currency', currency, minimumFractionDigits: full || amount % 100 ? 2 : 0
   }).format(amount / 100).replace('\u00a0', ' ');
@@ -52,8 +52,8 @@ function identity(record) {
 
 function withdrawalCell(record, meta) {
   const { deadline, remaining, open } = meta;
-  if (record.claimed) return `<span class="claimed" title="${dateText(record.claimed)}">${icon('circle-check')}Claimed ${dateText(record.claimed, true)}</span>`;
-  if (!deadline) return '<span class="ended">Off</span>';
+  if (record.claimed) { return `<span class="claimed" title="${dateText(record.claimed)}">${icon('circle-check')}Claimed ${dateText(record.claimed, true)}</span>`; }
+  if (!deadline) { return '<span class="ended">Off</span>'; }
   const date = dateText(deadline);
   if (!open) {
     return `<span class="ended" title="${date}">${icon('clock-3')}${remaining < 0 ? 'Ended' : 'Until'} ${dateText(deadline, true)}</span>`;
@@ -160,10 +160,10 @@ function results(byEmail) {
     return {record,meta,suspended,label:closed ? 'Ended' : meta.state,
       end:Ledger.lastEnd(record,view.day,view.from,view.to)};
   }).filter(({record, meta, end, suspended}) => {
-    if (service && Catalog.serviceKey(record.service) !== service) return false;
-    if ((view.from || view.to) && !end) return false;
+    if (service && Catalog.serviceKey(record.service) !== service) { return false; }
+    if ((view.from || view.to) && !end) { return false; }
     const terms = [record.service, record.plan, view.private ? '' : record.account].join(' ').toLowerCase();
-    if (!terms.includes(query)) return false;
+    if (!terms.includes(query)) { return false; }
     switch (view.filter) {
       case 'all': return true;
       case 'active': return meta.access;
@@ -190,7 +190,7 @@ function results(byEmail) {
   };
   return matches.sort((a,b) => {
     const x = sortValue(a), y = sortValue(b);
-    if (x === null || y === null) return Number(x === null) - Number(y === null);
+    if (x === null || y === null) { return Number(x === null) - Number(y === null); }
     if (view.order === 'price' && a.record.currency !== b.record.currency) {
       return a.record.currency.localeCompare(b.record.currency);
     }
@@ -208,10 +208,10 @@ function emailResults() {
   const visible = new Set();
   for (const item of results(byEmail)) {
     const group = byEmail.get(Ledger.accountKey(item.record.account));
-    if (view.scope === 'active' && !group.active || view.scope === 'inactive' && group.active) continue;
-    if (item.end && (!group.end || item.end > group.end)) group.end = item.end;
-    if (!item.record.service && group.total) continue;
-    if (item.record.service && item.record.status !== 'suspended') group.items.push(item);
+    if (view.scope === 'active' && !group.active || view.scope === 'inactive' && group.active) { continue; }
+    if (item.end && (!group.end || item.end > group.end)) { group.end = item.end; }
+    if (!item.record.service && group.total) { continue; }
+    if (item.record.service && item.record.status !== 'suspended') { group.items.push(item); }
     visible.add(group);
   }
   const value = g => ({email:g.key, first:g.first, latest:g.latest, count:g.active, end:g.end})[view.order];
@@ -219,7 +219,7 @@ function emailResults() {
   if (['email','first','latest','count','end'].includes(view.order)) {
     list.sort((a,b) => {
       const x = value(a) ?? null, y = value(b) ?? null;
-      if (x === null || y === null) return Number(x === null) - Number(y === null);
+      if (x === null || y === null) { return Number(x === null) - Number(y === null); }
       return view.direction * (x < y ? -1 : x > y ? 1 : 0);
     });
   }
@@ -235,11 +235,11 @@ function updateList(animate = false) {
     button => button.closest('[data-id]').dataset.id === focusedId) : -1;
   const old = new Map();
   if (animate && !motionOff.matches) {
-    for (const node of $('rows').children) old.set(node.dataset.owner,node.getBoundingClientRect().top);
+    for (const node of $('rows').children) { old.set(node.dataset.owner,node.getBoundingClientRect().top); }
   }
   const list = emailResults();
   const count = list.length;
-  for (const button of $('scopes').children) button.setAttribute('aria-pressed',button.dataset.scope === view.scope);
+  for (const button of $('scopes').children) { button.setAttribute('aria-pressed',button.dataset.scope === view.scope); }
   const allFolded = list.every(g => !g.items.length || view.folded.has(g.key));
   $('fold-all').hidden = $('gesture-help').hidden = !list.some(g => g.items.length);
   $('gesture-help').lastChild.textContent = allFolded ?
@@ -248,11 +248,11 @@ function updateList(animate = false) {
   $('account-toolbar').hidden = !view.records.length;
   const tags = [];
   const tag = (key,label) => tags.push(`<button data-reset="${key}" aria-label="Remove filter for ${escapeHTML(label)}">${escapeHTML(label)} ${icon('x')}</button>`);
-  if (view.service) tag('service',view.service);
-  if (view.filter !== 'all') tag('filter',filters[view.filter]);
-  if (view.from && view.to) tag('range',dateText(view.from) + ' – ' + dateText(view.to));
-  else if (view.from) tag('range','Ended from ' + dateText(view.from));
-  else if (view.to) tag('range','Ended through ' + dateText(view.to));
+  if (view.service) { tag('service',view.service); }
+  if (view.filter !== 'all') { tag('filter',filters[view.filter]); }
+  if (view.from && view.to) { tag('range',dateText(view.from) + ' – ' + dateText(view.to)); }
+  else if (view.from) { tag('range','Ended from ' + dateText(view.from)); }
+  else if (view.to) { tag('range','Ended through ' + dateText(view.to)); }
   if (view.order !== 'added') {
     const label = orders[view.order];
     const direction = view.order === 'end' ? (view.direction > 0 ? 'oldest first' : 'newest first') :
@@ -268,8 +268,8 @@ function updateList(animate = false) {
     for (const node of $('rows').children) {
       const start = old.get(node.dataset.owner);
       const delta = start === undefined ? 6 : start - node.getBoundingClientRect().top;
-      if (delta) node.animate([{transform: `translateY(${delta}px)`, opacity: start === undefined ? 0 : .8}, {transform:'none',opacity:1}],
-        {duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+      if (delta) { node.animate([{transform: `translateY(${delta}px)`, opacity: start === undefined ? 0 : .8}, {transform:'none',opacity:1}],
+        {duration:280,easing:'cubic-bezier(.2,.8,.2,1)'}); }
     }
   }
   if (focusedOwner) {
@@ -302,21 +302,21 @@ function updateSummary() {
   $('active-label').textContent = stats.active === 1 ? 'Active plan' : 'Active plans';
   $('window-label').textContent = stats.open === 1 ? 'Withdrawal window' : 'Withdrawal windows';
   let cost = money(0, 'USD', true);
-  if (stats.costs.length > 1) cost = stats.costs.length + ' currencies';
+  if (stats.costs.length > 1) { cost = stats.costs.length + ' currencies'; }
   else if (stats.costs.length) {
     const { monthly, currency } = stats.costs[0];
     cost = monthly < 10_000_000 ? money(monthly, currency, true) : new Intl.NumberFormat('en-US', {
       style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1
     }).format(monthly / 100);
   }
-  else if (stats.unknown) cost = 'Not set';
-  if (view.private) cost = '••••';
-  if (stats.unknown && stats.costs.length && !view.private) cost += '*';
+  else if (stats.unknown) { cost = 'Not set'; }
+  if (view.private) { cost = '••••'; }
+  if (stats.unknown && stats.costs.length && !view.private) { cost += '*'; }
   $('spend').title = stats.unknown ? 'Some prices are missing. View cost details.' : 'View monthly and yearly costs';
   $('monthly').classList.toggle('compact', cost.length > 9);
   for (const [id, value] of [['monthly', cost], ['active-count', stats.active], ['window-count', stats.open]]) {
     const node = $(id);
-    if (String(value) === node.textContent) continue;
+    if (String(value) === node.textContent) { continue; }
     node.textContent = value;
     node.classList.add('count-change');
     node.onanimationend = () => node.classList.remove('count-change');
@@ -329,8 +329,8 @@ function render(animate = false) {
   $('demo').hidden = !view.demo;
   $('storage-label').textContent = StorageBook.shared ? 'Mac mini and backups' : view.demo ? 'Storage and backups' : 'Stored in this browser';
   document.querySelectorAll('nav a').forEach(link => {
-    if ((link.hash === '#calendar') === calendar) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
+    if ((link.hash === '#calendar') === calendar) { link.setAttribute('aria-current', 'page'); }
+    else { link.removeAttribute('aria-current'); }
   });
   $('page-title').textContent = calendar ? 'Calendar' : 'Email accounts';
   document.title = 'Daymark · ' + $('page-title').textContent;
@@ -339,8 +339,8 @@ function render(animate = false) {
   $('filter-tags').hidden = calendar;
   document.querySelector('.list-controls').hidden = calendar;
   updateSummary();
-  if (calendar) updateCalendar();
-  else updateList(animate);
+  if (calendar) { updateCalendar(); }
+  else { updateList(animate); }
   if ($('editor').open) {
     refreshEmailChoices();
     refreshSuspension();
@@ -363,18 +363,18 @@ function showRecords(records, animate = false) {
   const menu = $('suspension');
   if (menu && $('panel').open) {
     const record = view.records.find(r=>r.id === menu.dataset.record);
-    if (!record) $('panel').close();
+    if (!record) { $('panel').close(); }
     else if ((Ledger.suspension(view.records,record)?.id || '') !== menu.dataset.report) {
       const focused = document.activeElement;
       actionsFor(record);
-      if (!$('confirm').open) ($(focused.id) || $('suspension')).focus();
+      if (!$('confirm').open) { ($(focused.id) || $('suspension')).focus(); }
     }
   }
-  if (document.activeElement.matches(':focus-visible')) document.activeElement.scrollIntoView({block:'nearest'});
+  if (document.activeElement.matches(':focus-visible')) { document.activeElement.scrollIntoView({block:'nearest'}); }
 }
 
 function load() {
-  if (StorageBook.shared) return StorageBook.refresh();
+  if (StorageBook.shared) { return StorageBook.refresh(); }
   $('loading').hidden = true;
   let records;
   try {
@@ -414,17 +414,17 @@ function clearFilters(filter = 'all') {
 
 function resetList(filter) {
   clearFilters(filter);
-  if (location.hash === '#calendar') location.hash = 'overview';
-  else updateList(true);
+  if (location.hash === '#calendar') { location.hash = 'overview'; }
+  else { updateList(true); }
 }
 
 function matchTabOrder(width, left, right) {
   const narrow = matchMedia(`(max-width: ${width}px)`);
   function arrange() {
     const [first, second] = narrow.matches ? [right, left] : [left, right];
-    if (first.nextElementSibling === second) return;
-    if (first.contains(document.activeElement)) first.after(second);
-    else second.before(first);
+    if (first.nextElementSibling === second) { return; }
+    if (first.contains(document.activeElement)) { first.after(second); }
+    else { second.before(first); }
   }
   narrow.onchange = arrange;
   arrange();
@@ -455,19 +455,19 @@ $('demo').onclick = async () => {
 };
 $('filter-tags').onclick = event => {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button) { return; }
   const field = button.dataset.reset;
-  if (field === 'filter') view.filter = 'all';
+  if (field === 'filter') { view.filter = 'all'; }
   else if (field === 'order') { view.order = 'added'; view.direction = 1; }
-  else if (field === 'range') view.from = view.to = '';
-  else if (field === 'service') view.service = '';
+  else if (field === 'range') { view.from = view.to = ''; }
+  else if (field === 'service') { view.service = ''; }
   updateList(true);
   $('filters').focus();
 };
 $('scopes').onclick = event => {
   const scope = event.target.closest('button')?.dataset.scope;
-  if (!scope) return;
-  if (scope === 'inactive' && (view.filter === 'active' || view.filter === 'ending')) view.filter = 'all';
+  if (!scope) { return; }
+  if (scope === 'inactive' && (view.filter === 'active' || view.filter === 'ending')) { view.filter = 'all'; }
   view.scope = scope;
   updateList(true);
 };
@@ -507,7 +507,7 @@ $('privacy').onclick = () => {
   if (view.private) {
     // A closing dialog can still show the email during its exit transition.
     for (const dialog of document.querySelectorAll('dialog:not([open])')) {
-      for (const animation of dialog.getAnimations()) animation.finish();
+      for (const animation of dialog.getAnimations()) { animation.finish(); }
     }
   }
   $('privacy').title = view.private ? 'Show accounts and prices' : 'Hide accounts and prices';
@@ -522,18 +522,18 @@ document.querySelector('.skip').onclick = event => {
 };
 window.addEventListener('hashchange', () => { render(); });
 window.addEventListener('storage', event => {
-  if (!StorageBook.shared && (event.key === StorageBook.key || event.key === null)) load();
+  if (!StorageBook.shared && (event.key === StorageBook.key || event.key === null)) { load(); }
   if (event.key === 'daymark.theme' || event.key === null) { applyTheme(themeMode()); themeButton(); }
 });
 
 function refreshDay() {
   const now = today();
-  if (view.day === now) return;
+  if (view.day === now) { return; }
   if (view.month === view.day.slice(0, 7)) { view.month = now.slice(0, 7); view.selectedDay = ''; }
   view.day = now;
   render();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshDay(); } });
 setInterval(refreshDay, 30_000);
 
 let noticeTimer;
@@ -559,7 +559,7 @@ function ask(title, details, accept, cancel, action) {
   $('keep').textContent = cancel;
   $('confirm-error').textContent = '';
   $('accept').onclick = async () => {
-    if ($('accept').disabled) return;
+    if ($('accept').disabled) { return; }
     $('keep').disabled = $('accept').disabled = true;
     $('accept').style.minWidth = $('accept').offsetWidth + 'px';
     $('accept').textContent = 'Saving…';
@@ -575,7 +575,7 @@ function ask(title, details, accept, cancel, action) {
       $('keep').disabled = $('accept').disabled = false;
       $('accept').textContent = accept;
       $('accept').style.minWidth = '';
-      if ($('confirm').open) $('keep').focus();
+      if ($('confirm').open) { $('keep').focus(); }
     }
   };
   $('confirm').showModal();
@@ -605,7 +605,7 @@ function serviceChoices() {
   const choices = new Map(presets.map(name => [Catalog.serviceKey(name),name]));
   for (const {service} of view.records) {
     const key = Catalog.serviceKey(service);
-    if (service && !choices.has(key)) choices.set(key,service);
+    if (service && !choices.has(key)) { choices.set(key,service); }
   }
   return [...choices.values()].map(name=>choiceMarkup(name)).join('');
 }
@@ -646,12 +646,12 @@ function updatePrice(fill) {
   if (fill && !manualPrice) {
     input.value = list === null ? '' : String(list / 100);
     input.setCustomValidity('');
-    if (list !== null) input.animate([{opacity:.55},{opacity:1}],{duration:motionOff.matches ? 120 : 180});
+    if (list !== null) { input.animate([{opacity:.55},{opacity:1}],{duration:motionOff.matches ? 120 : 180}); }
   }
   const help = $('price-help'), use = $('use-price');
   help.hidden = true;
   $('price-note').textContent = '';
-  if (!plan || offer?.free) return;
+  if (!plan || offer?.free) { return; }
   let amount = list;
   let unit = currency;
   let label = via === 'apple' ? 'App Store price' : 'Web price';
@@ -672,7 +672,7 @@ function updatePrice(fill) {
     label = store !== null && via === 'apple' ? 'US App Store price' : 'US web price';
   }
   const same = unit === currency && input.value !== '' && amount !== null && Number(input.value.replace(',','.')) === amount / 100;
-  if ((amount === null && !offer) || (same && list === null)) return;
+  if ((amount === null && !offer) || (same && list === null)) { return; }
   help.hidden = false;
   $('price-note').textContent = amount === null ? 'Enter the amount on your receipt.' :
     label + (offer?.seat ? ' per seat' : '') + (offer?.legacy ? ' · Earlier plan' : '') + (same ? ' · Editable' : '');
@@ -717,7 +717,7 @@ function refreshSuspension() {
     until:status === 'canceled' ? $('until').value : null
   },view.day);
   $('save').disabled = saving || Boolean(report && (reporting || blocked));
-  if (!report && !box.hidden && !reporting) $('edit-error').textContent = '';
+  if (!report && !box.hidden && !reporting) { $('edit-error').textContent = ''; }
   box.hidden = !report && !reporting;
   $('clear-login').hidden = !report || reporting;
   $('clear-login').onclick = report ? () => confirmSuspension(report,report) : null;
@@ -728,9 +728,9 @@ function refreshSuspension() {
     'Find email will skip this login for the selected service. Billing stays unchanged.';
   const text = box.querySelector('span');
   const content = box.hidden ? '' : `<strong>${escapeHTML(message)}</strong>${help}`;
-  if (text.innerHTML !== content) text.innerHTML = content;
-  if (focused === $('save') && $('save').disabled && !saving) $('account').focus();
-  if (focused === $('clear-login') && $('clear-login').hidden) $('status').focus();
+  if (text.innerHTML !== content) { text.innerHTML = content; }
+  if (focused === $('save') && $('save').disabled && !saving) { $('account').focus(); }
+  if (focused === $('clear-login') && $('clear-login').hidden) { $('status').focus(); }
 }
 
 function refreshEditor() {
@@ -765,8 +765,8 @@ function refreshEditor() {
   toggleField('claimed-field', !inactive && mode !== 'off');
   toggleField('ended-field', ended);
   if (ended !== $('price-fields').contains($('cycle-field'))) {
-    if (ended) $('price-fields').prepend($('cycle-field'));
-    else $('date-fields').append($('cycle-field'));
+    if (ended) { $('price-fields').prepend($('cycle-field')); }
+    else { $('date-fields').append($('cycle-field')); }
   }
   $('start').max = ended ? view.day : '2199-12-31';
   $('extra-label').textContent = inactive ? 'Notes' : active ? 'Earlier dates, renewal and notes' : 'Earlier dates and notes';
@@ -782,11 +782,11 @@ function refreshEditor() {
   $('renewal').min = shift(start, 1);
   const end = shift(start, 14);
   $('end-preview').textContent = dateText(end);
-  if (mode === 'custom' && !$('custom').value) $('custom').value = end;
+  if (mode === 'custom' && !$('custom').value) { $('custom').value = end; }
   if (active && $('renewal').validity.valid) {
     const next = Ledger.nextRenewal({start, status:'active', cycle:$('cycle').value, renewal:$('renewal').value}, view.day);
     $('next-preview').textContent = 'Next renewal on ' + dateText(next) + '. Leave blank to use the signup schedule.';
-  } else $('next-preview').textContent = '';
+  } else { $('next-preview').textContent = ''; }
 }
 
 function draft() {
@@ -816,7 +816,7 @@ function openEditor(source, mode) {
   editing = !view.demo && mode === 'edit' ? record || null : null;
   restartFrom = null;
   form.reset();
-  for (const control of form.elements) control.setCustomValidity?.('');
+  for (const control of form.elements) { control.setCustomValidity?.(''); }
   form.dataset.heading = editing ? (record.service ? 'Edit subscription' : 'Edit email') :
     past || suggested ? 'Add subscription' : another ? 'Add another account' : sameEmail ? 'Add service' : 'Add account';
   $('delete').hidden = !editing;
@@ -868,9 +868,9 @@ function openEditor(source, mode) {
   initialDraft = draft();
   $('editor').showModal();
   $('editor').scrollTop = 0;
-  if (sameEmail) $('services').focus();
-  if (suggested && source.account) $('plan').focus();
-  if (past && source?.account) $('start').focus();
+  if (sameEmail) { $('services').focus(); }
+  if (suggested && source.account) { $('plan').focus(); }
+  if (past && source?.account) { $('start').focus(); }
 }
 
 function hasDraft() {
@@ -885,12 +885,12 @@ window.addEventListener('beforeunload', event => {
 });
 
 function requestClose(dialog) {
-  if (importing || saving || $('accept').disabled) return;
+  if (importing || saving || $('accept').disabled) { return; }
   if (dialog === $('editor') && hasDraft()) {
     ask('Discard changes?', 'Your changes to this account have not been saved.', 'Discard changes', 'Keep editing', () => {
       $('editor').close();
     });
-  } else dialog.close();
+  } else { dialog.close(); }
 }
 
 document.querySelectorAll('dialog').forEach(dialog => {
@@ -903,7 +903,7 @@ document.querySelectorAll('dialog').forEach(dialog => {
   };
   dialog.addEventListener('pointerdown', event => { outside = onBackdrop(event); });
   dialog.addEventListener('click', event => {
-    if (event.target.closest('[data-close]') || (outside && onBackdrop(event))) requestClose(dialog);
+    if (event.target.closest('[data-close]') || (outside && onBackdrop(event))) { requestClose(dialog); }
     outside = false;
   });
 });
@@ -913,9 +913,9 @@ function changePeriod() {
     // Read the canceled period while its fields are still visible, including unsaved corrections.
     $('status').value = $('ended').disabled ? 'canceled' : 'ended';
     const prior = readDraft();
-    if (!prior) return;
+    if (!prior) { return; }
     $('status').value = 'active';
-    if (prior.start > view.day || Ledger.describe(prior,view.day).access) return;
+    if (prior.start > view.day || Ledger.describe(prior,view.day).access) { return; }
     restartFrom = prior;
     $('start').value = view.day;
     $('claimed').value = $('custom').value = '';
@@ -928,7 +928,7 @@ function changePeriod() {
     $('claimed').value = prior.claimed || '';
     $('withdrawal').value = ['14d','off'].includes(prior.withdrawal) ? prior.withdrawal : 'custom';
     $('custom').value = $('withdrawal').value === 'custom' ? prior.withdrawal : '';
-    if (!prior.previous?.length && $('initial').value === prior.start) $('initial').value = '';
+    if (!prior.previous?.length && $('initial').value === prior.start) { $('initial').value = ''; }
   }
 }
 
@@ -936,12 +936,12 @@ form.addEventListener('input', event => {
   event.target.setCustomValidity('');
   $('edit-error').textContent = '';
   const field = event.target.id;
-  if (field === 'price') manualPrice = Boolean($('price').value);
+  if (field === 'price') { manualPrice = Boolean($('price').value); }
   if (field === 'services') {
     $('service').value = '';
     planChoices();
   }
-  if (field === 'service') planChoices(planName());
+  if (field === 'service') { planChoices(planName()); }
   const productChanged = ['plan','custom-plan','services','service'].includes(field);
   if (productChanged && $('status').value !== 'suspended' && (!editing || editing.status === 'inactive')) {
     if (Catalog.plan(serviceName(),planName())?.free) {
@@ -956,24 +956,24 @@ form.addEventListener('input', event => {
     $('plan').value = '';
     statusBeforeFree = null;
   }
-  if (event.target === $('start')) automaticStart = false;
-  if (event.target === $('status') && automaticStart) $('start').value = $('status').value === 'ended' ? '' : view.day;
-  if (event.target === $('email-only') && editing && !editing.service) $('status').value = 'active';
+  if (event.target === $('start')) { automaticStart = false; }
+  if (event.target === $('status') && automaticStart) { $('start').value = $('status').value === 'ended' ? '' : view.day; }
+  if (event.target === $('email-only') && editing && !editing.service) { $('status').value = 'active'; }
   if (event.target === $('status') && editing && $('status').value === 'active' && Ledger.describe(editing,view.day).state === 'Ending') {
     $('renewal').value = Ledger.apply(editing,'resume',view.day).renewal || '';
   }
   if (event.target === $('status') && editing && Ledger.describe(editing,view.day).state === 'Canceled') {
     changePeriod();
   }
-  if (productChanged || field === 'status' || field === 'email-only') refreshEmailChoices();
+  if (productChanged || field === 'status' || field === 'email-only') { refreshEmailChoices(); }
   refreshEditor();
-  if (productChanged || ['cycle','currency','via'].includes(field)) updatePrice(true);
-  if (field === 'price' || field === 'status') updatePrice(false);
+  if (productChanged || ['cycle','currency','via'].includes(field)) { updatePrice(true); }
+  if (field === 'price' || field === 'status') { updatePrice(false); }
 });
-$('services').onchange = () => { if (!$('services').value) $('service').focus(); };
-$('plan').onchange = () => { if ($('plan').value === '__custom__') $('custom-plan').focus(); };
+$('services').onchange = () => { if (!$('services').value) { $('service').focus(); } };
+$('plan').onchange = () => { if ($('plan').value === '__custom__') { $('custom-plan').focus(); } };
 form.addEventListener('invalid', event => {
-  if ($('more-fields').contains(event.target)) $('more-fields').open = true;
+  if ($('more-fields').contains(event.target)) { $('more-fields').open = true; }
 }, true);
 
 function readDraft() {
@@ -983,17 +983,17 @@ function readDraft() {
   const inactive = status === 'inactive' || status === 'suspended';
   const service = only ? '' : serviceName();
   const plan = only ? '' : planName();
-  if (!only && !plan && $('plan').value === '__custom__') $('custom-plan').setCustomValidity('Enter a plan name.');
+  if (!only && !plan && $('plan').value === '__custom__') { $('custom-plan').setCustomValidity('Enter a plan name.'); }
   const account = $('account').value.trim();
-  if (!only && !service) $('service').setCustomValidity('Enter a service name.');
-  if (!account) $('account').setCustomValidity('Enter an account name or email.');
+  if (!only && !service) { $('service').setCustomValidity('Enter a service name.'); }
+  if (!account) { $('account').setCustomValidity('Enter an account name or email.'); }
   let price = null;
   if (!inactive) {
     try { price = Ledger.priceCents($('price').value); }
     catch (error) { $('price').setCustomValidity(error.message); }
   }
-  if (!form.reportValidity()) return null;
-  if (status === 'suspended') return suspensionReport({account,service});
+  if (!form.reportValidity()) { return null; }
+  if (status === 'suspended') { return suspensionReport({account,service}); }
   const updated = {
     id: editing?.id || newRecordId(), service, account, plan, status,
     start: inactive ? null : $('start').value, cycle: $('cycle').value, price, currency: $('currency').value,
@@ -1003,32 +1003,32 @@ function readDraft() {
     notes: only ? '' : $('notes').value.trim()
   };
   if (!inactive) {
-    if ($('via').value) updated.via = $('via').value;
+    if ($('via').value) { updated.via = $('via').value; }
     const history = restartFrom ? Ledger.apply(restartFrom, 'start', view.day).previous : editing?.previous;
     const previous = history ? [...history] : [];
     const initial = $('initial').value;
     if (initial && previous.length && (previous[0].withdrawal === undefined || initial >= previous[0].start)) {
       previous[0] = {...previous[0],start:initial};
-    } else if (initial && initial < updated.start) previous.unshift({start:initial,plan:updated.plan});
-    if (previous.length) updated.previous = previous;
+    } else if (initial && initial < updated.start) { previous.unshift({start:initial,plan:updated.plan}); }
+    if (previous.length) { updated.previous = previous; }
     const anchor = $('renewal').value || editing?.pausedRenewal;
-    if (updated.until && anchor && anchor > updated.start) updated.pausedRenewal = anchor;
-    if (updated.withdrawal !== 'off' && $('claimed').value) updated.claimed = $('claimed').value;
-    if (selection === 'ended') updated.ended = $('ended').value;
+    if (updated.until && anchor && anchor > updated.start) { updated.pausedRenewal = anchor; }
+    if (updated.withdrawal !== 'off' && $('claimed').value) { updated.claimed = $('claimed').value; }
+    if (selection === 'ended') { updated.ended = $('ended').value; }
   }
   return updated;
 }
 
 function newRecordId() {
-  if (crypto.randomUUID) return crypto.randomUUID();
+  if (crypto.randomUUID) { return crypto.randomUUID(); }
   return Array.from(crypto.getRandomValues(new Uint8Array(16)),b => b.toString(16).padStart(2,'0')).join('');
 }
 
 form.onsubmit = async event => {
   event.preventDefault();
-  if ($('save').disabled) return;
+  if ($('save').disabled) { return; }
   const updated = readDraft();
-  if (!updated) return;
+  if (!updated) { return; }
   saving = $('save').disabled = true;
   const label = $('save').textContent;
   if (StorageBook.shared) {
@@ -1051,12 +1051,12 @@ form.onsubmit = async event => {
     });
     $('editor').close();
     view.folded.delete(Ledger.accountKey(updated.account));
-    if (!editing) clearFilters();
+    if (!editing) { clearFilters(); }
     showRecords(records);
     const target = $('rows').querySelector(`[data-id="${updated.id}"] .service,button[data-edit][data-id="${updated.id}"],[data-suspension="${updated.id}"]`);
     const message = editing ? 'Changes saved' : updated.status === 'suspended' ? 'Login marked suspended' :
       updated.service ? 'Subscription added' : 'Email added';
-    if (!target || location.hash === '#calendar') notify(message);
+    if (!target || location.hash === '#calendar') { notify(message); }
     else {
       target.focus({preventScroll:true});
       const line = target.closest('tr,article');
@@ -1121,15 +1121,15 @@ function confirmSuspension(login, report) {
   const flag = report || suspensionReport(login);
   ask(title,details,report ? 'Clear suspension' : 'Mark suspended','Cancel',async () => {
     const records = await StorageBook.write(current => {
-      if (!report) return Ledger.change(current,null,flag);
+      if (!report) { return Ledger.change(current,null,flag); }
       const remaining = Ledger.change(current,report,null);
-      if (remaining.some(r=>Ledger.accountKey(r.account) === Ledger.accountKey(report.account))) return remaining;
+      if (remaining.some(r=>Ledger.accountKey(r.account) === Ledger.accountKey(report.account))) { return remaining; }
       return Ledger.change(remaining,null,{id:newRecordId(),account:report.account,service:'',status:'inactive',
         plan:'',price:null,cycle:'monthly',currency:'USD',start:null,withdrawal:'off',until:null,renewal:null,notes:''});
     });
     $('panel').close();
     showRecords(records,true);
-    if ($('editor').open) return $('status');
+    if ($('editor').open) { return $('status'); }
     notify(report ? 'Suspension cleared' : 'Login marked suspended');
     const owner = records.find(r=>Ledger.accountKey(r.account) === Ledger.accountKey(login.account) && r.status !== 'suspended');
     return $('rows').querySelector(`[data-suspension="${flag.id}"],[data-id="${login.id}"] [data-options]`) ||
@@ -1138,7 +1138,7 @@ function confirmSuspension(login, report) {
 }
 
 function suspensionNotice(report) {
-  if (!report) return '';
+  if (!report) { return ''; }
   return `<div class="suspension-note">${icon('ban')}<span><strong>Login suspended</strong>Don’t resubscribe with this email. Existing charges may continue.</span></div>`;
 }
 
@@ -1165,7 +1165,7 @@ function actionsFor(record) {
   const demo = view.demo;
   $('panel').querySelector('.quick-buttons').onclick = event => {
     const button = event.target.closest('[data-quick]');
-    if (!button) return;
+    if (!button) { return; }
     $('panel').close();
     quick.run(record,button.dataset.quick,demo);
   };
@@ -1186,26 +1186,26 @@ $('rows').onclick = event => {
   const button = event.target.closest('button');
   const ownerId = event.target.closest('[data-owner]')?.dataset.owner;
   const source = view.records.find(r => r.id === ownerId);
-  if (!source) return;
+  if (!source) { return; }
   if (button?.dataset.suspension) {
     const report = view.records.find(r=>r.id === button.dataset.suspension);
     return confirmSuspension(report,report);
   }
-  if (button?.hasAttribute('data-add-service')) return edit(source,'service');
-  if (button?.hasAttribute('data-history')) return showHistory(source);
+  if (button?.hasAttribute('data-add-service')) { return edit(source,'service'); }
+  if (button?.hasAttribute('data-history')) { return showHistory(source); }
   if (button?.hasAttribute('data-fold')) {
     const key = Ledger.accountKey(source.account);
-    if (view.folded.has(key)) view.folded.delete(key);
-    else view.folded.add(key);
+    if (view.folded.has(key)) { view.folded.delete(key); }
+    else { view.folded.add(key); }
     updateList(true);
     return;
   }
   const id = event.target.closest('[data-id]')?.dataset.id;
   const record = view.records.find(r => r.id === id);
-  if (!record || (!button && !window.getSelection().isCollapsed)) return;
-  if (button?.hasAttribute('data-grab')) quick.open(record,button);
-  else if (button?.hasAttribute('data-options')) actionsFor(record);
-  else edit(record);
+  if (!record || (!button && !window.getSelection().isCollapsed)) { return; }
+  if (button?.hasAttribute('data-grab')) { quick.open(record,button); }
+  else if (button?.hasAttribute('data-options')) { actionsFor(record); }
+  else { edit(record); }
 };
 
 let preferredService = '';
@@ -1217,8 +1217,8 @@ $('find-email').onclick = () => {
   const service = $('find-service');
   const recent = view.records.find(r=>Ledger.lastEnd(r,view.day));
   const preferred = view.service || preferredService || recent?.service;
-  if (preferred) service.value = Catalog.find(preferred)?.name || preferred;
-  if (!service.value) service.selectedIndex = 0;
+  if (preferred) { service.value = Catalog.find(preferred)?.name || preferred; }
+  if (!service.value) { service.selectedIndex = 0; }
   service.onchange = () => { preferredService = service.value; refreshFinder(); };
   $('idle-only').onchange = refreshFinder;
   refreshFinder();
@@ -1228,11 +1228,11 @@ $('find-email').onclick = () => {
 const candidateName = choice => `<strong class="candidate-email">${escapeHTML(accountTitle(choice))}</strong>`;
 function refreshFinder() {
   const panel = $('recommendations');
-  if (!panel || !$('panel').open) return;
+  if (!panel || !$('panel').open) { return; }
   function displayResults(html) {
     const focused = panel.contains(document.activeElement) ? document.activeElement : null;
     panel.innerHTML = html;
-    if (!focused) return;
+    if (!focused) { return; }
     const id = focused.dataset.candidate;
     const replacement = id ? panel.querySelector(`[data-candidate="${id}"]`) : $(focused.id);
     (replacement || $('find-service')).focus();
@@ -1289,7 +1289,7 @@ function refreshFinder() {
     </div>`);
   panel.onclick = event => {
     const button = event.target.closest('[data-candidate]');
-    if (!button) return;
+    if (!button) { return; }
     const choice = choices.find(c=>c.record.id === button.dataset.candidate);
     const {plan,cycle,currency,via} = choice.record;
     edit({account:choice.email,service,plan,cycle,currency,via,idleOnly,end:choice.end},'suggested');
@@ -1404,8 +1404,8 @@ function settings() {
     $('panel-error').textContent = '';
     try {
       const current = await StorageBook.read();
-      if (!button.isConnected || !$('panel').open) return;
-      if (!current?.length) throw new Error('There are no saved accounts to export.');
+      if (!button.isConnected || !$('panel').open) { return; }
+      if (!current?.length) { throw new Error('There are no saved accounts to export.'); }
       const link = document.createElement('a');
       const data = new Blob([StorageBook.encode(current)], {type:'application/json'});
       link.href = URL.createObjectURL(data);
@@ -1413,7 +1413,7 @@ function settings() {
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 5000);
     } catch (error) {
-      if (button.isConnected) $('panel-error').textContent = error.message;
+      if (button.isConnected) { $('panel-error').textContent = error.message; }
     } finally {
       button.disabled = false;
     }
@@ -1425,7 +1425,7 @@ function settings() {
 async function selectBackup(event) {
   const input = event.target;
   const file = input.files[0];
-  if (!file) return;
+  if (!file) { return; }
   input.value = '';
   $('import').disabled = true;
   $('merge').hidden = true;
@@ -1433,14 +1433,14 @@ async function selectBackup(event) {
   $('file-result').textContent = 'Checking backup…';
   let timer;
   try {
-    if (file.size > 6 * 1024 * 1024) throw new Error('Choose a Daymark backup smaller than 6 MB.');
+    if (file.size > 6 * 1024 * 1024) { throw new Error('Choose a Daymark backup smaller than 6 MB.'); }
     const contents = await Promise.race([
       file.text(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Could not read the file. Try again.')), 10_000); })
     ]);
-    if (!$('panel').open || !input.isConnected) return;
+    if (!$('panel').open || !input.isConnected) { return; }
     const incoming = Ledger.parseBackup(contents);
     const current = (await StorageBook.read()) ?? [];
-    if (!$('panel').open || !input.isConnected) return;
+    if (!$('panel').open || !input.isConnected) { return; }
     const combined = Ledger.merge(current,incoming);
     const additions = combined.slice(current.length);
     const count = additions.length;
@@ -1449,10 +1449,10 @@ async function selectBackup(event) {
     $('file-result').textContent = emails + (emails === 1 ? ' new account. ' : ' new accounts. ') +
       count + (count === 1 ? ' new entry. ' : ' new entries. ') +
       (incoming.length - count) + ' already listed. Existing entries stay unchanged.';
-    if (reports) $('file-result').textContent += ` This will add ${reports} suspension ${reports === 1 ? 'warning' : 'warnings'}.`;
+    if (reports) { $('file-result').textContent += ` This will add ${reports} suspension ${reports === 1 ? 'warning' : 'warnings'}.`; }
     $('merge').hidden = count === 0;
     $('merge').onclick = async () => {
-      if (importing) return;
+      if (importing) { return; }
       importing = true;
       $('merge').disabled = $('import').disabled = true;
       try {
@@ -1469,12 +1469,12 @@ async function selectBackup(event) {
       }
     };
   } catch (error) {
-    if (!input.isConnected) return;
+    if (!input.isConnected) { return; }
     $('file-result').textContent = '';
     $('panel-error').textContent = error instanceof SyntaxError ? 'Choose a valid Daymark JSON backup.' : error.message;
   } finally {
     clearTimeout(timer);
-    if (input.isConnected) $('import').disabled = false;
+    if (input.isConnected) { $('import').disabled = false; }
   }
 }
 
@@ -1490,7 +1490,7 @@ function updateCalendar() {
   const next = addMonths(first, 1);
   const title = new Date(first).toLocaleString('en-US', {month:'long', year:'numeric', timeZone:'UTC'});
   const entries = Ledger.events(view.records, view.month);
-  if (view.selectedDay && !entries.some(e => e.date === view.selectedDay)) view.selectedDay = '';
+  if (view.selectedDay && !entries.some(e => e.date === view.selectedDay)) { view.selectedDay = ''; }
   const listed = view.selectedDay ? entries.filter(e => e.date === view.selectedDay) : entries;
   const offset = (new Date(first).getUTCDay() + 6) % 7;
   const dates = Array.from({length:distance(first, next)}, (_, n) => {
@@ -1533,7 +1533,7 @@ function updateCalendar() {
   if (focused) {
     const {event, date} = focused.dataset;
     let target = focused.id && $(focused.id);
-    if (date) target = panel.querySelector(`[data-date="${date}"]`);
+    if (date) { target = panel.querySelector(`[data-date="${date}"]`); }
     if (event) {
       const matches = Array.from(panel.querySelectorAll(`[data-event="${event}"]`));
       target = matches.find(button => button.value === focused.value) || matches[0];
@@ -1549,31 +1549,31 @@ function kindClass(kind) {
 
 $('calendar-view').onclick = event => {
   const node = event.target.closest('button');
-  if (!node) return;
+  if (!node) { return; }
   if (node.dataset.event) {
     const record = view.records.find(record => record.id === node.dataset.event);
-    if (node.hasAttribute('data-past')) showHistory(record);
-    else edit(record);
+    if (node.hasAttribute('data-past')) { showHistory(record); }
+    else { edit(record); }
     return;
   }
-  if (node.dataset.date) view.selectedDay = node.dataset.date === view.selectedDay ? '' : node.dataset.date;
+  if (node.dataset.date) { view.selectedDay = node.dataset.date === view.selectedDay ? '' : node.dataset.date; }
   else {
     view.selectedDay = '';
     if (node.id === 'prev' || node.id === 'next') {
       view.month = addMonths(view.month + '-01', node.id === 'prev' ? -1 : 1).slice(0,7);
-    } else if (node.id === 'today') view.month = view.day.slice(0,7);
+    } else if (node.id === 'today') { view.month = view.day.slice(0,7); }
   }
   updateCalendar();
-  if (node.id === 'whole-month') $('today').focus();
+  if (node.id === 'whole-month') { $('today').focus(); }
   document.querySelector('.agenda').animate(motionOff.matches ? [{opacity:.5},{opacity:1}] :
     [{opacity:.5,transform:'translateY(5px)'}, {opacity:1,transform:'none'}], {duration:220});
 };
 
 document.querySelector('.summary').append(...scenes.values());
 themeButton();
-if (StorageBook.shared) StorageBook.watch(showRecords,showConnection);
-else load();
+if (StorageBook.shared) { StorageBook.watch(showRecords,showConnection); }
+else { load(); }
 $('rows').classList.add('arriving');
 $('rows').addEventListener('animationend', e => {
-  if (e.target === $('rows').lastElementChild || e.target === $('rows').children[6]) $('rows').classList.remove('arriving');
+  if (e.target === $('rows').lastElementChild || e.target === $('rows').children[6]) { $('rows').classList.remove('arriving'); }
 });

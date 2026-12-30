@@ -24,7 +24,7 @@ async function fixture(t) {
     page.setDefaultTimeout(7500);
     page.on('pageerror',error=>errors.push(error.message));
     page.on('request',req=>{
-      if(!req.url().startsWith(url+'/') && !req.url().startsWith('file:')) errors.push(req.url());
+      if(!req.url().startsWith(url+'/') && !req.url().startsWith('file:')) { errors.push(req.url()); }
     });
     devices.push(page);
     await page.goto(source);
@@ -91,7 +91,7 @@ test('overlapping saves keep independent entries and reject conflicting drafts',
   let waiting=0;
   const collide = async route=>{
     if (route.request().method()==='PUT' && ++waiting<=2) {
-      if(waiting===2) releases();
+      if(waiting===2) { releases(); }
       await gate;
     }
     await route.continue();
@@ -186,7 +186,7 @@ test('a background read completing late cannot replace a newer acknowledged edit
   const complete = new Promise(resolve=>{done=resolve});
   let captured = false;
   await p.route('**/api/book',async route=>{
-    if (captured || !route.request().headers()['if-none-match']) return route.continue();
+    if (captured || !route.request().headers()['if-none-match']) { return route.continue(); }
     captured = true;
     const response = await route.fetch({headers:{'if-none-match':'"earlier"'}});
     assert.equal(response.status(),200);
@@ -232,7 +232,7 @@ test('an import never restores a previously listed entry removed on another devi
   await a.getByRole('heading',{name:'new@example.com'}).waitFor();
   await b.reload();
   await b.getByRole('heading',{name:'new@example.com'}).waitFor();
-  for(const p of [a,b]) assert.deepEqual(await p.locator('#rows h2').allInnerTexts(),['new@example.com']);
+  for(const p of [a,b]) { assert.deepEqual(await p.locator('#rows h2').allInnerTexts(),['new@example.com']); }
 });
 
 const past = page=>page.getByRole('button',{name:'Add past subscription',exact:true});
@@ -347,7 +347,7 @@ test('suspensions sync into open editors, menus and rankings, including a write 
   const gate = new Promise(resolve=>{release=resolve});
   const pending = new Promise(resolve=>{reached=resolve});
   await a.route('**/api/book',async route=>{
-    if (route.request().headers()['if-none-match']) return route.fulfill({status:304});
+    if (route.request().headers()['if-none-match']) { return route.fulfill({status:304}); }
     if (route.request().method()==='PUT') { reached(); await gate; }
     await route.continue();
   });

@@ -23,7 +23,7 @@ function setupQuickActions() {
       const [kind,index] = action.split('-');
       const [glyph, name, description] = commands[kind];
       let hint = description;
-      if (kind === 'stop') hint = 'Until ' + dateText(Ledger.apply(record,'stop',view.day).until,true);
+      if (kind === 'stop') { hint = 'Until ' + dateText(Ledger.apply(record,'stop',view.day).until,true); }
       if (overlap && (kind === 'claim' || kind === 'unclaim')) {
         hint = index === undefined ? 'Current · ' + dateText(record.start,true) :
           'Earlier · ' + dateText(record.previous[index].start,true);
@@ -44,17 +44,17 @@ function setupQuickActions() {
     press = null;
     dock.hidden = label.hidden = true;
     $('rows').classList.remove('dragging');
-    if (restore && source?.isConnected) source.focus({preventScroll:true});
+    if (restore && source?.isConnected) { source.focus({preventScroll:true}); }
   }
 
   async function save(before, demo, action) {
-    if (busy) return;
+    if (busy) { return; }
     busy = true;
     close(true);
-    if (action) dismiss();
+    if (action) { dismiss(); }
     $('notice').hidden = true;
     try {
-      if (view.demo !== demo) throw new Error('The list changed. Select the service again.');
+      if (view.demo !== demo) { throw new Error('The list changed. Select the service again.'); }
       const after = action ? Ledger.apply(before,action,view.day) : lastChange.before;
       const undoReportId = action ? undefined : lastChange.reportId;
       const reportId = Ledger.suspension(view.records,before)?.id;
@@ -102,7 +102,7 @@ function setupQuickActions() {
   }
 
   function undo() {
-    if (!lastChange) return;
+    if (!lastChange) { return; }
     save(lastChange.after,lastChange.demo).catch(reportError);
   }
   $('undo').onclick = undo;
@@ -136,46 +136,46 @@ function setupQuickActions() {
     }
     dock.style.top = Math.max(8, y) + 'px';
     dock.style.left = Math.max(8, x) + 'px';
-    if (!dragging) (dock.querySelector('[data-quick]') || $('close-quick')).focus({preventScroll:true});
+    if (!dragging) { (dock.querySelector('[data-quick]') || $('close-quick')).focus({preventScroll:true}); }
   }
 
   function open(record, source) {
-    if (busy) return;
-    if (selected?.source === source) return close(true);
+    if (busy) { return; }
+    if (selected?.source === source) { return close(true); }
     close();
     show(record, source, false);
   }
 
   dock.onclick = event => {
     const button = event.target.closest('button');
-    if (!button || !selected) return;
-    if (button.dataset.quick) run(selected.record, button.dataset.quick, selected.demo);
-    else close(true);
+    if (!button || !selected) { return; }
+    if (button.dataset.quick) { run(selected.record, button.dataset.quick, selected.demo); }
+    else { close(true); }
   };
 
   function targetAt(event) {
-    if (selected.origin && Math.hypot(event.clientX-selected.origin.x,event.clientY-selected.origin.y) < 24) return null;
+    if (selected.origin && Math.hypot(event.clientX-selected.origin.x,event.clientY-selected.origin.y) < 24) { return null; }
     const hit = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-quick]');
     return hit && dock.contains(hit) ? hit : null;
   }
 
   document.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || busy) return;
+    if (!event.isPrimary || event.button !== 0 || busy) { return; }
     suppressClick = false;
     const source = event.target.closest('[data-grab], .service[data-edit]');
-    if (selected && !dock.contains(event.target) && source !== selected.source) close();
-    if (!source || !$('rows').contains(source)) return;
+    if (selected && !dock.contains(event.target) && source !== selected.source) { close(); }
+    if (!source || !$('rows').contains(source)) { return; }
     const id = source.closest('[data-id]').dataset.id;
     const record = view.records.find(r => r.id === id);
-    if (!record) return;
+    if (!record) { return; }
     press = {source, record, pointer:event.pointerId, x:event.clientX, y:event.clientY, dragging:false};
     source.setPointerCapture(event.pointerId);
   });
 
   document.addEventListener('pointermove', event => {
-    if (!press || event.pointerId !== press.pointer) return;
+    if (!press || event.pointerId !== press.pointer) { return; }
     if (!press.dragging) {
-      if (Math.hypot(event.clientX-press.x, event.clientY-press.y) < 6) return;
+      if (Math.hypot(event.clientX-press.x, event.clientY-press.y) < 6) { return; }
       press.dragging = true;
       show(press.record,press.source,true);
       selected.origin = press;
@@ -184,36 +184,36 @@ function setupQuickActions() {
       $('rows').classList.add('dragging');
     }
     const hit = targetAt(event);
-    for (const button of dock.querySelectorAll('[data-quick]')) button.classList.toggle('over',button === hit);
+    for (const button of dock.querySelectorAll('[data-quick]')) { button.classList.toggle('over',button === hit); }
     const x = Math.max(4, Math.min(event.clientX - label.offsetWidth/2,document.documentElement.clientWidth-label.offsetWidth-4));
     label.style.transform = `translate(${x}px, ${Math.max(4,event.clientY - label.offsetHeight - 16)}px)`;
   });
 
   document.addEventListener('pointerup', event => {
-    if (!press || event.pointerId !== press.pointer) return;
+    if (!press || event.pointerId !== press.pointer) { return; }
     const dragging = press.dragging;
     press = null;
-    if (!dragging || !selected) return;
+    if (!dragging || !selected) { return; }
     suppressClick = true;
     const hit = targetAt(event);
-    if (hit) run(selected.record,hit.dataset.quick,selected.demo);
-    else close(true);
+    if (hit) { run(selected.record,hit.dataset.quick,selected.demo); }
+    else { close(true); }
   });
   document.addEventListener('click', event => {
-    if (!suppressClick || !event.detail) return;
+    if (!suppressClick || !event.detail) { return; }
     event.preventDefault();
     event.stopPropagation();
     suppressClick = false;
   },true);
   document.addEventListener('pointercancel', () => close());
-  document.addEventListener('lostpointercapture', event => { if (press?.pointer === event.pointerId) close(); });
+  document.addEventListener('lostpointercapture', event => { if (press?.pointer === event.pointerId) { close(); } });
   document.addEventListener('focusin', event => {
-    if (selected && !press && !dock.contains(event.target) && event.target !== selected.source) close();
+    if (selected && !press && !dock.contains(event.target) && event.target !== selected.source) { close(); }
   });
   window.addEventListener('blur', () => close());
   window.addEventListener('resize', () => close());
   document.addEventListener('scroll', () => {
-    if (!press && selected && selected.scroll !== window.scrollY) close();
+    if (!press && selected && selected.scroll !== window.scrollY) { close(); }
   }, {passive:true});
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && (selected || press)) {
@@ -222,11 +222,11 @@ function setupQuickActions() {
       event.preventDefault();
       return;
     }
-    if (!lastChange || document.querySelector('dialog[open]') || event.target.matches('input,textarea,select')) return;
+    if (!lastChange || document.querySelector('dialog[open]') || event.target.matches('input,textarea,select')) { return; }
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       undo();
-    } else if (event.key === 'Escape') dismiss();
+    } else if (event.key === 'Escape') { dismiss(); }
   });
   return {buttons, open, close, dismiss, run, get busy() { return busy; }};
 }

@@ -73,7 +73,7 @@ test('spend rounds after summing and keeps different currencies separate', () =>
   assert.equal(priceCents('10,50'), 1050);
   assert.equal(priceCents(''), null);
   assert.equal(priceCents('0'), 0);
-  for (const bad of ['1.024', '-5', '12.', '3e6', ' ', '1,2.1']) assert.throws(() => priceCents(bad));
+  for (const bad of ['1.024', '-5', '12.', '3e6', ' ', '1,2.1']) { assert.throws(() => priceCents(bad)); }
 });
 
 test('the calendar has one reminder per window and correctly spaced renewals', () => {
@@ -106,7 +106,7 @@ test('backup parsing rejects invalid data before changes and merges without over
     ...[{start:'2025-02-29'}, {start:'2024-13-40'}, {currency:'ABC'}, {price:1.123}, {account:''},
        {price:-1}, {cycle:'sometimes'}, {withdrawal:'2024-01-20'}, {status:'pending'}, {renewal:'bad'},
        {until:'2024-03-01'}, {service:'   '}, {id:'../file'}].map(field => backup([{...subscription,...field}]))
-  ]) assert.throws(() => parseBackup(bad));
+  ]) { assert.throws(() => parseBackup(bad)); }
   const merged = merge([subscription], [other, { ...subscription, plan: 'Older' }]);
   assert.deepEqual(merged, [subscription, other]);
   assert.deepEqual(merge(merged, [subscription, other]), merged);

@@ -35,7 +35,7 @@ function deviceNetwork(status) {
   const dns = status.CurrentTailnet?.MagicDNSEnabled ? self.DNSName?.replace(/\.$/,'') : null;
   const authorize = async socket => {
     const address = socket.remoteAddress;
-    if (!privateAddress(address)) return false;
+    if (!privateAddress(address)) { return false; }
     const who = await tailscale('whois','--json',address+':'+socket.remotePort);
     return ownsDevice(who,owner,address);
   };
