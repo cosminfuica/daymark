@@ -113,7 +113,7 @@ function sharedBook(encode) {
     window.addEventListener('pageshow',refresh);
     document.addEventListener('visibilitychange',refresh);
     setInterval(refresh,3000);
-    refresh();
+    refresh().catch(reportError);
   }
 
   async function read() {

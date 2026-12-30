@@ -98,12 +98,12 @@ function setupQuickActions() {
   }
 
   function run(record, action, demo) {
-    return save(record, demo, action);
+    save(record, demo, action).catch(reportError);
   }
 
   function undo() {
     if (!lastChange) return;
-    return save(lastChange.after,lastChange.demo);
+    save(lastChange.after,lastChange.demo).catch(reportError);
   }
   $('undo').onclick = undo;
   $('dismiss').onclick = dismiss;
