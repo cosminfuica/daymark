@@ -136,7 +136,7 @@ test('dated ended periods keep their own history, prices and reminders without c
   const records = decode(L.change(L.change([base],null,past),null,recent));
   const [account] = L.accounts(records,day);
   assert.deepEqual([account.first,account.latest,account.active,account.total],['2025-01-01',base.start,1,1]);
-  assert.deepEqual(account.stats,{active:1,open:2,unknown:0,costs:[{currency:'USD',annual:24000,monthly:2000}]});
+  assert.deepEqual(account.stats,{active:1,open:2,unknown:0,costs:[{currency:'USD',annual:24_000,monthly:2000}]});
   assert.equal(L.describe(past,day).next,null);
   assert.equal(L.describe(recent,day).open,true);
   assert.throws(()=>L.change(records,null,{...past,id:'repeat'}),/already listed/);

@@ -305,7 +305,7 @@ function updateSummary() {
   if (stats.costs.length > 1) cost = stats.costs.length + ' currencies';
   else if (stats.costs.length) {
     const { monthly, currency } = stats.costs[0];
-    cost = monthly < 10000000 ? money(monthly, currency, true) : new Intl.NumberFormat('en-US', {
+    cost = monthly < 10_000_000 ? money(monthly, currency, true) : new Intl.NumberFormat('en-US', {
       style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1
     }).format(monthly / 100);
   }
@@ -534,7 +534,7 @@ function refreshDay() {
   render();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
-setInterval(refreshDay, 30000);
+setInterval(refreshDay, 30_000);
 
 let noticeTimer;
 function notify(message) {
@@ -1435,7 +1435,7 @@ async function selectBackup(event) {
   try {
     if (file.size > 6 * 1024 * 1024) throw new Error('Choose a Daymark backup smaller than 6 MB.');
     const contents = await Promise.race([
-      file.text(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Could not read the file. Try again.')), 10000); })
+      file.text(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Could not read the file. Try again.')), 10_000); })
     ]);
     if (!$('panel').open || !input.isConnected) return;
     const incoming = Ledger.parseBackup(contents);

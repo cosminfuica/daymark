@@ -1,7 +1,7 @@
 'use strict';
 
 const Ledger = (catalog => {
-  const day = 86400000;
+  const day = 86_400_000;
   const cycles = {
     monthly: { label: 'Monthly', unit: 'mo', perYear: 12 },
     yearly: { label: 'Yearly', unit: 'yr', perYear: 1 },
@@ -432,12 +432,12 @@ const Ledger = (catalog => {
   function samples(on) {
     return [
       ['Codex', 'alex@work.example', 'Plus', 11, 2000],
-      ['Claude Code', 'alex@personal.example', 'Max', 8, 10000],
+      ['Claude Code', 'alex@personal.example', 'Max', 8, 10_000],
       ['Antigravity', 'studio@example.com', 'Pro', 3, 1999],
       ['Cursor', 'alex@work.example', 'Pro', 24, 2000],
       ['Claude Code', 'lab@example.com', 'Pro', 68, 2000],
       ['Codex', 'personal@example.com', 'Plus', 46, 2000, 'canceled'],
-      ['GitHub Copilot', 'studio@example.com', 'Pro', 89, 10000, 'active', 'yearly']
+      ['GitHub Copilot', 'studio@example.com', 'Pro', 89, 10_000, 'active', 'yearly']
     ].map(([service, account, plan, days, price, status = 'active', cycle = 'monthly'], i) => ({
       id: 'sample-' + i, service, account, plan, status, cycle, price, currency: 'USD',
       start: shift(on, -Number(days)), withdrawal: '14d', renewal: null, until: null, notes: '',

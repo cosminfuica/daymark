@@ -124,7 +124,7 @@ async function startServer({file,port,network,owner=network?.owner || 'local'}) 
   }
   async function listen(address,names,authorize) {
     const authorized = new WeakMap();
-    const server = http.createServer({requestTimeout:15000,headersTimeout:10000},(req,res)=>{
+    const server = http.createServer({requestTimeout:15_000,headersTimeout:10_000},(req,res)=>{
       res.setHeader('Cache-Control','no-store');
       res.setHeader('X-Content-Type-Options','nosniff');
       res.setHeader('Content-Security-Policy',policy);
@@ -158,7 +158,7 @@ async function startServer({file,port,network,owner=network?.owner || 'local'}) 
       respond(res,200,asset.data,asset.type);
     }
     servers.push(server);
-    server.keepAliveTimeout = 12000;
+    server.keepAliveTimeout = 12_000;
     server.listen(port,address);
     await once(server,'listening');
     port = server.address().port;

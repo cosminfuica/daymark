@@ -24,7 +24,7 @@ daymark restart          Reload the app and preserve the login setting
 daymark stop             Stop and turn off login startup. Keep your records.`;
 
 function launch(...args) {
-  return execFileSync('/bin/launchctl',args,{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:10000});
+  return execFileSync('/bin/launchctl',args,{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:10_000});
 }
 
 function service() {

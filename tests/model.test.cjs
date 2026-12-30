@@ -58,8 +58,8 @@ test('canceling stops charges while recording paid-through access independently'
 
 test('spend rounds after summing and keeps different currencies separate', () => {
   const rows = [
-    subscription, { ...other, cycle: 'yearly', price: 10000 },
-    { ...other, id:'three', cycle:'yearly', price:10000 },
+    subscription, { ...other, cycle: 'yearly', price: 10_000 },
+    { ...other, id:'three', cycle:'yearly', price:10_000 },
     { ...other, id:'four', currency:'EUR', price:2999 },
     { ...other, id:'five', price:null }, { ...other, id:'six', status:'canceled' }
   ];
@@ -67,7 +67,7 @@ test('spend rounds after summing and keeps different currencies separate', () =>
   assert.equal(stats.active, 5);
   assert.equal(stats.unknown, 1);
   assert.deepEqual(stats.costs, [
-    {currency:'USD', annual:44000, monthly:3667}, {currency:'EUR', annual:35988, monthly:2999}
+    {currency:'USD', annual:44_000, monthly:3667}, {currency:'EUR', annual:35_988, monthly:2999}
   ]);
   assert.equal(priceCents('19.99'), 1999);
   assert.equal(priceCents('10,50'), 1050);

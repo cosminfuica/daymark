@@ -7,7 +7,6 @@ export default defineConfig({
   ignorePatterns: cloudflare.ignorePatterns,
   rules: {
     "curly": "off",
-    "unicorn/numeric-separators-style": "off",
   },
   overrides: [
     {

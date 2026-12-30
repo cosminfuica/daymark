@@ -16,14 +16,14 @@ const cost = (service,plan,cycle='monthly',via='web',currency='USD') =>
 test('tier prices match the chosen store, currency and actual billing interval',()=>{
   assert.equal(cost('Codex','Plus'),2000);
   assert.equal(cost('Codex','Plus','monthly','apple'),1999);
-  assert.equal(cost('Claude-Code','Pro','yearly'),20000);
-  assert.equal(cost('Claude Code','Pro','yearly','apple'),21499);
-  assert.equal(cost('Claude Code','Max','monthly','apple','RON'),69999);
+  assert.equal(cost('Claude-Code','Pro','yearly'),20_000);
+  assert.equal(cost('Claude Code','Pro','yearly','apple'),21_499);
+  assert.equal(cost('Claude Code','Max','monthly','apple','RON'),69_999);
   assert.equal(cost('Google Antigravity','Google AI Pro'),1999);
   assert.equal(cost('Cursor','Pro+'),6000);
-  assert.equal(cost('Kimi Code','Pro','yearly'),37200);
+  assert.equal(cost('Kimi Code','Pro','yearly'),37_200);
   assert.equal(cost('GLM','Lite','quarterly'),4320);
-  assert.equal(cost('GLM','Max','yearly'),141120);
+  assert.equal(cost('GLM','Max','yearly'),141_120);
   assert.equal(cost('Z.ai','Pro'),8000);
   assert.equal(cost('Claude Code','Pro','monthly','android'),null);
   assert.equal(cost('Claude Code','Pro','monthly','web','CAD'),null);
