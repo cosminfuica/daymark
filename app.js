@@ -17,7 +17,7 @@ const orders = {
 };
 const view = { day: today(), demo: false, records: [], scope: 'all', folded: new Set(), filter: 'all', order: 'added', direction: 1,
   service:'', from:'', to:'', month: today().slice(0, 7), selectedDay: '', private: false };
-const quick = setupQuickActions();
+const quick = setupQuickActions(confirmSuspension);
 
 function escapeHTML(value) {
   return String(value).replaceAll(/[&<>"']/g, c => ({
@@ -59,8 +59,9 @@ function withdrawalCell(record, meta) {
     return `<span class="ended" title="${date}">${icon('clock-3')}${remaining < 0 ? 'Ended' : 'Until'} ${dateText(deadline, true)}</span>`;
   }
   const span = Math.max(1, distance(record.start, deadline));
-  const left = Math.ceil(14 * remaining / span);
-  const bars = Array.from({length: 14}, (_, i) => i < left ? '<i class="filled"></i>' : '<i></i>').join('');
+  const segments = record.withdrawal === '14d' ? span : 14;
+  const left = Math.ceil(segments * remaining / span);
+  const bars = Array.from({length:segments}, (_, i) => i < left ? '<i class="filled"></i>' : '<i></i>').join('');
   const tone = remaining <= 3 ? 'urgent' : remaining <= 7 ? 'soon' : '';
   return `<div class="window" title="Estimated through ${date}"><div>
     <b class="${remaining <= 3 ? 'due' : ''}">${daysLeft(remaining)}</b><small>${dateText(deadline, true)}</small>
@@ -71,13 +72,17 @@ function daysLeft(remaining) {
   return remaining === 0 ? 'Ends today' : remaining === 1 ? '1 day left' : remaining + ' days left';
 }
 
-function serviceRow({record:r, meta, label, suspended}) {
+function serviceRow({record:r, meta, label, report}) {
+  const standalone = r.status === 'suspended';
   const renewal = meta.next ? dateText(meta.next) :
     r.ended ? 'Ended ' + dateText(r.ended) :
     r.until ? `${r.until >= view.day ? 'Ends' : 'Ended'} ${dateText(r.until, r.until >= view.day)}` : 'None';
-  const unit = r.price === null || view.private ? '' : ` <small>/&nbsp;${cycles[r.cycle].unit}</small>`;
-  const price = r.status === 'inactive' ? '—' : money(r.price, r.currency);
+  const unit = standalone || r.price === null || view.private ? '' : ` <small>/&nbsp;${cycles[r.cycle].unit}</small>`;
+  const price = standalone || r.status === 'inactive' ? '—' : money(r.price, r.currency);
   const name = escapeHTML(r.service) + (view.private ? '' : ' for ' + escapeHTML(r.account));
+  const badge = report ? `<button data-suspension="${report.id}" aria-haspopup="dialog" aria-label="Suspended: review ${name}" title="Reported ${dateText(report.reported)}">
+      <span class="status suspended">Suspended</span></button>` :
+    `<span class="status ${meta.state.toLowerCase()}">${label}</span>`;
   const first = r.previous?.[0]?.start;
   const description = [r.plan,Catalog.channels[r.via]].filter(Boolean).join(' · ');
   const earlier = meta.earlier.map(period => {
@@ -88,16 +93,15 @@ function serviceRow({record:r, meta, label, suspended}) {
   return `<tr data-id="${r.id}">
     <td class="provider"><div class="pair">
       <button class="grip icon" data-grab aria-controls="action-dock" aria-expanded="false" title="Drag or click for quick actions" aria-label="Quick actions for ${name}">${icon('grip-vertical')}</button>
-      <button class="service" data-edit><span class="sr">Edit </span>${logo(r.service)}
-        <span><strong>${escapeHTML(r.service)}</strong>${description ? `<small>${escapeHTML(description)}</small>` : ''}
-          ${suspended ? '<small class="login-warning">Login suspended</small>' : ''}</span>
+      <button class="service" ${standalone ? 'data-review' : 'data-edit'}><span class="sr">${standalone ? 'Review suspension for' : 'Edit'} </span>${logo(r.service)}
+        <span><strong>${escapeHTML(r.service)}</strong>${description ? `<small>${escapeHTML(description)}</small>` : ''}</span>
         ${view.private ? '' : `<span class="sr"> for ${escapeHTML(r.account)}</span>`}
       </button></div></td>
-    <td class="access"><span class="status ${meta.state.toLowerCase()}">${label}</span></td>
-    <td class="start-date"><small>${first ? 'Latest start' : 'Subscribed'}</small>${r.start ? dateText(r.start) : 'Never'}
+    <td class="access">${badge}</td>
+    <td class="start-date"><small>${standalone ? 'Reported' : first ? 'Latest start' : 'Subscribed'}</small>${standalone ? dateText(r.reported) : r.start ? dateText(r.start) : r.status === 'inactive' ? 'Never' : 'Unknown'}
       ${first ? `<small>First ${dateText(first)}</small>` : ''}</td>
-    <td class="cooling"><small>${earlier ? 'Current withdrawal' : 'Withdrawal'}</small>${withdrawalCell(r,meta)}${earlier}</td>
-    <td class="renew-date"><small>${r.until || r.ended ? 'Access' : 'Next renewal'}</small>${renewal}</td>
+    <td class="cooling">${standalone ? '' : `<small>${earlier ? 'Current withdrawal' : 'Withdrawal'}</small>${withdrawalCell(r,meta)}${earlier}`}</td>
+    <td class="renew-date">${standalone ? '' : `<small>${r.until || r.ended ? 'Access' : 'Next renewal'}</small>${renewal}`}</td>
     <td class="fee"><span class="price${price.length > 10 ? ' long' : ''}">${price}${unit}</span></td>
     <td class="more"><button data-options class="icon" aria-label="Actions for ${name}" title="Subscription actions" aria-haspopup="dialog">${icon('ellipsis')}</button></td>
   </tr>`;
@@ -111,12 +115,11 @@ function emailPanel(group, n) {
   const folded = view.folded.has(group.key);
   const {first, latest, stats, active, total, items} = group;
   const key = (group.records[0] || group.suspensions[0]).id;
-  const reports = group.suspensions.filter(r => !view.service || Catalog.serviceKey(r.service) === Catalog.serviceKey(view.service));
   const title = escapeHTML(accountTitle(group));
   const initials = group.email.split('@').slice(0,2).map(s => Array.from(s)[0] || '').join('').toUpperCase();
   const amount = stats.costs.map(c => money(c.monthly,c.currency,true)).join(' · ');
   const totalText = view.private ? '••••' : amount ? amount + (stats.unknown ? '*' : '') : stats.unknown ? 'Not set' : '—';
-  const count = !total ? (reports.length ? 'No subscriptions' : 'No services yet') : total === 1 ? (active ? '1 active service' : '1 inactive service') :
+  const count = !total ? (group.suspensions.length ? 'No subscriptions' : 'No services yet') : total === 1 ? (active ? '1 active service' : '1 inactive service') :
     `${active} of ${total} services active`;
   const detail = `services-${key}`;
   return `<article class="panel email-panel" data-owner="${key}" aria-labelledby="email-${key}" style="--n:${n}">
@@ -139,11 +142,9 @@ function emailPanel(group, n) {
         !total && group.records.length ? `<button data-edit data-id="${key}" class="icon" title="Edit email" aria-label="Edit ${title}">${icon('pencil')}</button>` : ''}
       </div>
     </div>
-    ${reports.length ? `<div class="reports">${reports.map(r=>`<button data-suspension="${r.id}" aria-haspopup="dialog">
-      ${icon('ban')}<span>Suspended on ${escapeHTML(r.service)}</span>
-      <small>Reported ${dateText(r.reported)}</small>${icon('chevron-right')}</button>`).join('')}</div>` : ''}
     ${items.length ? `<div id="${detail}" class="email-detail">
-      ${folded ? `<div class="compact-services">${items.map(({record:r,meta,label,suspended}) => `<button data-id="${r.id}" data-grab aria-controls="action-dock" aria-expanded="false" title="Drag or tap for quick actions">${logo(r.service)}<span>${escapeHTML(r.service)}${r.plan ? ' · ' + escapeHTML(r.plan) : ''}</span><small class="${suspended ? 'login-warning' : meta.access ? 'live' : ''}">${suspended ? label + ' · Suspended' : label}</small></button>`).join('')}</div>` :
+      ${folded ? `<div class="compact-services">${items.map(({record:r,meta,label,report}) => `<button data-id="${r.id}" data-grab aria-controls="action-dock" aria-expanded="false"
+        ${report ? `data-suspension="${report.id}"` : ''} title="Drag or tap for quick actions">${logo(r.service)}<span>${escapeHTML(r.service)}${r.plan ? ' · ' + escapeHTML(r.plan) : ''}</span><small class="${report ? 'login-warning' : meta.access ? 'live' : ''}">${label}</small></button>`).join('')}</div>` :
         `<table aria-label="Services for ${title}"><tbody>${items.map(serviceRow).join('')}</tbody></table>`}
     </div>` : ''}
   </article>`;
@@ -156,20 +157,21 @@ function results(byEmail) {
     const meta = Ledger.describe(record,view.day);
     const closed = record.ended || (record.until && record.until < view.day);
     const group = byEmail.get(Ledger.accountKey(record.account));
-    const suspended = Boolean(Ledger.suspension(group.suspensions,record));
-    return {record,meta,suspended,label:closed ? 'Ended' : meta.state,
+    const report = Ledger.suspension(group.suspensions,record);
+    return {record,meta,report,label:report ? 'Suspended' : closed ? 'Ended' : meta.state,
       end:Ledger.lastEnd(record,view.day,view.from,view.to)};
-  }).filter(({record, meta, end, suspended}) => {
+  }).filter(({record, meta, end, report}) => {
+    if (record.status === 'suspended' && record !== report) { return false; }
     if (service && Catalog.serviceKey(record.service) !== service) { return false; }
     if ((view.from || view.to) && !end) { return false; }
-    const terms = [record.service, record.plan, view.private ? '' : record.account].join(' ').toLowerCase();
+    const terms = [record.service, Catalog.label(record.service), record.plan, view.private ? '' : record.account].join(' ').toLowerCase();
     if (!terms.includes(query)) { return false; }
     switch (view.filter) {
       case 'all': return true;
       case 'active': return meta.access;
       case 'ended': return meta.state === 'Canceled' && Boolean(end);
       case 'inactive': return Boolean(record.service) && record.status !== 'suspended' && !meta.access;
-      case 'suspended': return suspended;
+      case 'suspended': return Boolean(report);
       case 'claimed': return record.claimed || record.previous?.some(period => period.claimed);
       case 'week': return meta.next && distance(view.day, meta.next) <= 7;
       case 'open': return meta.pending.length;
@@ -181,7 +183,7 @@ function results(byEmail) {
       case 'priority': return meta.pending[0] || null;
       case 'service': return record.service.toLowerCase();
       case 'status': return label;
-      case 'start': return record.start;
+      case 'start': return record.start || null;
       case 'end': return end;
       case 'deadline': return meta.pending[0] || meta.deadline;
       case 'next': return meta.next;
@@ -211,11 +213,15 @@ function emailResults() {
     if (view.scope === 'active' && !group.active || view.scope === 'inactive' && group.active) { continue; }
     if (item.end && (!group.end || item.end > group.end)) { group.end = item.end; }
     if (!item.record.service && group.total) { continue; }
-    if (item.record.service && item.record.status !== 'suspended') { group.items.push(item); }
+    if (item.record.service) { group.items.push(item); }
     visible.add(group);
   }
   const value = g => ({email:g.key, first:g.first, latest:g.latest, count:g.active, end:g.end})[view.order];
   const list = [...visible];
+  for (const group of list) {
+    const attached = new Set(group.items.filter(i=>i.report && i.record !== i.report).map(i=>i.report.id));
+    group.items = group.items.filter(i=>!attached.has(i.record.id));
+  }
   if (['email','first','latest','count','end'].includes(view.order)) {
     list.sort((a,b) => {
       const x = value(a) ?? null, y = value(b) ?? null;
@@ -242,8 +248,8 @@ function updateList(animate = false) {
   for (const button of $('scopes').children) { button.setAttribute('aria-pressed',button.dataset.scope === view.scope); }
   const allFolded = list.every(g => !g.items.length || view.folded.has(g.key));
   $('fold-all').hidden = $('gesture-help').hidden = !list.some(g => g.items.length);
-  $('gesture-help').lastChild.textContent = allFolded ?
-    'Drag or tap a service for quick actions' : 'Drag or tap a handle for quick actions';
+  $('gesture-help').lastChild.textContent = list.some(g=>g.items.length>1) && view.order === 'added' ?
+    'Drag to sort or tap for actions' : allFolded ? 'Drag or tap a service for quick actions' : 'Drag or tap a handle for quick actions';
   $('fold-all').innerHTML = allFolded ? icon('chevrons-down')+'Expand all' : icon('chevrons-up')+'Collapse all';
   $('account-toolbar').hidden = !view.records.length;
   const tags = [];
@@ -275,10 +281,9 @@ function updateList(animate = false) {
   if (focusedOwner) {
     const panel = $('rows').querySelector(`[data-owner="${focusedOwner}"]`);
     const item = focusedId && $('rows').querySelector(`[data-id="${focusedId}"]`);
-    const selector = ['options','grab','edit','history','fold','add-service'].find(k => focused.hasAttribute('data-'+k));
+    const selector = ['options','grab','edit','review','suspension','history','fold','add-service'].find(k => focused.hasAttribute('data-'+k));
     const replacement = focusedId ? item : panel;
-    const target = focused.dataset.suspension ? panel?.querySelector(`[data-suspension="${focused.dataset.suspension}"]`) :
-      replacement?.matches('button') ? replacement : replacement?.querySelector('[data-'+selector+']');
+    const target = replacement?.matches('button') ? replacement : replacement?.querySelector('[data-'+selector+']');
     const handles = $('rows').querySelectorAll('[data-grab]');
     const neighbor = handles[Math.min(serviceIndex,handles.length-1)];
     const control = target || neighbor || panel?.querySelector('[data-fold]') || $('scopes').querySelector('[aria-pressed=true]');
@@ -292,7 +297,7 @@ function updateList(animate = false) {
   $('import-start').hidden = !StorageBook.shared || hasData;
   $('add-past').hidden = hasData;
   $('reset').hidden = !hasData;
-  const plans = list.reduce((sum,g) => sum + g.items.length,0);
+  const plans = list.reduce((sum,g) => sum + g.items.filter(i=>i.record.status !== 'suspended').length,0);
   $('result-count').textContent = `${count} ${count === 1 ? 'email' : 'emails'} · ${plans} ${plans === 1 ? 'plan' : 'plans'}`;
   $('announcement').textContent = $('result-count').textContent;
 }
@@ -354,7 +359,7 @@ function showRecords(records, animate = false) {
   quick.dismiss();
   view.demo = records === null;
   view.records = records ?? Ledger.samples(view.day);
-  const services = new Set(view.records.map(record => record.service).filter(Boolean));
+  const services = new Set(view.records.map(record => Catalog.label(record.service)).filter(Boolean));
   $('tracked-services').innerHTML = Array.from(services, service => choiceMarkup(service)).join('');
   $('failure').hidden = true;
   $('dashboard').hidden = false;
@@ -607,7 +612,7 @@ function serviceChoices() {
     const key = Catalog.serviceKey(service);
     if (service && !choices.has(key)) { choices.set(key,service); }
   }
-  return [...choices.values()].map(name=>choiceMarkup(name)).join('');
+  return [...choices.values()].map(name=>choiceMarkup(Catalog.label(name),name)).join('');
 }
 
 function serviceName() {
@@ -658,7 +663,8 @@ function updatePrice(fill) {
   if (amount === null && !view.demo && !view.private) {
     const previous = view.records.filter(r=>r.id !== editing?.id && r.price !== null && r.via === via &&
       r.plan === plan && r.currency === currency && r.cycle === cycle &&
-      Catalog.serviceKey(r.service) === Catalog.serviceKey(service)).sort((a,b)=>b.start.localeCompare(a.start))[0];
+      Catalog.serviceKey(r.service) === Catalog.serviceKey(service)).sort((a,b)=>
+        (b.start || b.ended || b.until || '').localeCompare(a.start || a.ended || a.until || ''))[0];
     if (previous) { amount = previous.price; label = 'Last recorded price'; }
   }
   if (amount === null && via !== 'web') {
@@ -741,6 +747,13 @@ function refreshEditor() {
   const active = status === 'active';
   const ended = status === 'ended';
   const canceled = status === 'canceled';
+  const past = ended || canceled;
+  const startGroup = $(past ? 'extra-fields' : 'date-fields');
+  if ($('start-field').parentNode !== startGroup) { startGroup.prepend($('start-field')); }
+  const resumed = active && editing?.start === null && Boolean($('renewal').value) && !restartFrom;
+  if (automaticStart) { $('start').value = active && !resumed ? view.day : ''; }
+  $('start').required = (active && !resumed) || Boolean(editing?.start || $('claimed').value);
+  $('start-field').querySelector('small').hidden = $('start').required;
   $('editor-heading').textContent = !editing && ended ? 'Add past subscription' : form.dataset.heading;
   $('service-choice').disabled = $('service-choice').hidden = only;
   $('plan-fields').hidden = only;
@@ -749,38 +762,40 @@ function refreshEditor() {
   refreshSuspension();
   $('save').textContent = editing ? 'Save changes' : only ? 'Save email' : reporting ? 'Mark suspended' : ended ? 'Save past subscription' : 'Add subscription';
   const start = $('start').value;
-  const mode = $('withdrawal').value;
+  const track = !inactive && Boolean(start);
+  const mode = track ? $('withdrawal').value : 'off';
   toggleField('other-field', !$('services').value);
   toggleField('custom-plan-field', !reporting && $('plan').value === '__custom__');
   $('via-field').hidden = $('via').disabled = inactive;
   $('billing').hidden = $('billing').disabled = inactive;
+  $('window-fields').hidden = $('withdrawal').disabled = !track;
+  $('buffer-note').hidden = mode !== '14d';
   $('estimate').hidden = mode !== '14d';
   $('estimate-note').hidden = mode === 'off';
   $('withdrawal').querySelector('[value="off"]').disabled = Boolean($('claimed').value);
   $('claim-hint').hidden = !$('claimed').value;
   toggleField('custom-field', mode === 'custom');
   toggleField('until-field', canceled);
+  const undated = editing?.status === 'canceled' && !editing.ended && !editing.until;
+  $('until').required = !undated;
+  $('until-optional').hidden = !undated;
   toggleField('renewal-field', active);
-  toggleField('initial-field', !inactive);
+  toggleField('initial-field', track && !editing?.previous?.some(p=>!p.start));
   toggleField('claimed-field', !inactive && mode !== 'off');
   toggleField('ended-field', ended);
-  if (ended !== $('price-fields').contains($('cycle-field'))) {
-    if (ended) { $('price-fields').prepend($('cycle-field')); }
-    else { $('date-fields').append($('cycle-field')); }
-  }
   $('start').max = ended ? view.day : '2199-12-31';
   $('extra-label').textContent = inactive ? 'Notes' : active ? 'Earlier dates, renewal and notes' : 'Earlier dates and notes';
   $('initial').max = restartFrom?.start || start;
   $('claimed').max = $('ended').max = view.day;
   $('claimed').min = $('ended').min = start || '1900-01-01';
   $('until').min = $('custom').min = start || '1900-01-01';
+  $('renewal').min = start && $('start').validity.valid ? shift(start, 1) : '1900-01-01';
   if (!start || !$('start').validity.valid) {
     $('end-preview').textContent = 'Choose a date';
     $('next-preview').textContent = '';
     return;
   }
-  $('renewal').min = shift(start, 1);
-  const end = shift(start, 14);
+  const end = Ledger.withdrawalEnd({start,withdrawal:'14d'});
   $('end-preview').textContent = dateText(end);
   if (mode === 'custom' && !$('custom').value) { $('custom').value = end; }
   if (active && $('renewal').validity.valid) {
@@ -830,7 +845,8 @@ function openEditor(source, mode) {
   const template = past || suggested ? source : record;
   const preset = template?.service || presets.find(name => !taken.includes(Catalog.serviceKey(name))) || 'Codex';
   $('services').innerHTML = serviceChoices() + choiceMarkup('Other…','');
-  $('services').value = presets.includes(preset) ? preset : '';
+  const known = Catalog.find(preset);
+  $('services').value = known?.shared || known?.name === preset ? known.name : '';
   $('service').value = $('services').value ? '' : preset;
   $('account').value = another ? '' : source?.account || '';
   const tier = template?.plan || '';
@@ -848,7 +864,7 @@ function openEditor(source, mode) {
   manualPrice = record?.price !== undefined && record.price !== null;
   $('price').value = manualPrice ? String(record.price / 100) : '';
   $('currency').value = template?.currency || (!view.demo && view.records.find(r=>r.currency)?.currency) || 'USD';
-  const withdrawal = another || record?.status === 'inactive' ? '14d' : record?.withdrawal || '14d';
+  const withdrawal = another || !record?.start ? '14d' : record.withdrawal;
   $('withdrawal').value = ['14d','off'].includes(withdrawal) ? withdrawal : 'custom';
   $('custom').value = $('withdrawal').value === 'custom' ? withdrawal : '';
   $('until').value = another ? '' : record?.until || '';
@@ -870,7 +886,7 @@ function openEditor(source, mode) {
   $('editor').scrollTop = 0;
   if (sameEmail) { $('services').focus(); }
   if (suggested && source.account) { $('plan').focus(); }
-  if (past && source?.account) { $('start').focus(); }
+  if (past && source?.account) { $('ended').focus(); }
 }
 
 function hasDraft() {
@@ -919,12 +935,12 @@ function changePeriod() {
     restartFrom = prior;
     $('start').value = view.day;
     $('claimed').value = $('custom').value = '';
-    $('withdrawal').value = prior.withdrawal === 'off' ? 'off' : '14d';
-    $('initial').value ||= prior.start;
+    $('withdrawal').value = prior.start && prior.withdrawal === 'off' ? 'off' : '14d';
+    $('initial').value ||= prior.start || '';
   } else if (restartFrom) {
     const prior = restartFrom;
     restartFrom = null;
-    $('start').value = prior.start;
+    $('start').value = prior.start || '';
     $('claimed').value = prior.claimed || '';
     $('withdrawal').value = ['14d','off'].includes(prior.withdrawal) ? prior.withdrawal : 'custom';
     $('custom').value = $('withdrawal').value === 'custom' ? prior.withdrawal : '';
@@ -957,7 +973,6 @@ form.addEventListener('input', event => {
     statusBeforeFree = null;
   }
   if (event.target === $('start')) { automaticStart = false; }
-  if (event.target === $('status') && automaticStart) { $('start').value = $('status').value === 'ended' ? '' : view.day; }
   if (event.target === $('email-only') && editing && !editing.service) { $('status').value = 'active'; }
   if (event.target === $('status') && editing && $('status').value === 'active' && Ledger.describe(editing,view.day).state === 'Ending') {
     $('renewal').value = Ledger.apply(editing,'resume',view.day).renewal || '';
@@ -981,7 +996,8 @@ function readDraft() {
   const selection = only ? 'inactive' : $('status').value;
   const status = selection === 'ended' ? 'canceled' : selection;
   const inactive = status === 'inactive' || status === 'suspended';
-  const service = only ? '' : serviceName();
+  const keepAlias = editing && Catalog.find(editing.service)?.name === $('services').value;
+  const service = only ? '' : keepAlias ? editing.service : serviceName();
   const plan = only ? '' : planName();
   if (!only && !plan && $('plan').value === '__custom__') { $('custom-plan').setCustomValidity('Enter a plan name.'); }
   const account = $('account').value.trim();
@@ -996,8 +1012,8 @@ function readDraft() {
   if (status === 'suspended') { return suspensionReport({account,service}); }
   const updated = {
     id: editing?.id || newRecordId(), service, account, plan, status,
-    start: inactive ? null : $('start').value, cycle: $('cycle').value, price, currency: $('currency').value,
-    withdrawal: inactive ? 'off' : $('withdrawal').value === 'custom' ? $('custom').value : $('withdrawal').value,
+    start: inactive ? null : $('start').value || null, cycle: $('cycle').value, price, currency: $('currency').value,
+    withdrawal: $('withdrawal').disabled ? 'off' : $('withdrawal').value === 'custom' ? $('custom').value : $('withdrawal').value,
     renewal: status === 'active' && $('renewal').value || null,
     until: selection === 'canceled' && $('until').value || null,
     notes: only ? '' : $('notes').value.trim()
@@ -1006,13 +1022,13 @@ function readDraft() {
     if ($('via').value) { updated.via = $('via').value; }
     const history = restartFrom ? Ledger.apply(restartFrom, 'start', view.day).previous : editing?.previous;
     const previous = history ? [...history] : [];
-    const initial = $('initial').value;
+    const initial = $('initial').disabled ? '' : $('initial').value;
     if (initial && previous.length && (previous[0].withdrawal === undefined || initial >= previous[0].start)) {
       previous[0] = {...previous[0],start:initial};
     } else if (initial && initial < updated.start) { previous.unshift({start:initial,plan:updated.plan}); }
     if (previous.length) { updated.previous = previous; }
     const anchor = $('renewal').value || editing?.pausedRenewal;
-    if (updated.until && anchor && anchor > updated.start) { updated.pausedRenewal = anchor; }
+    if (updated.until && anchor && (!updated.start || anchor > updated.start)) { updated.pausedRenewal = anchor; }
     if (updated.withdrawal !== 'off' && $('claimed').value) { updated.claimed = $('claimed').value; }
     if (selection === 'ended') { updated.ended = $('ended').value; }
   }
@@ -1112,8 +1128,9 @@ function suspensionReport({account,service}) {
 }
 
 function confirmSuspension(login, report) {
+  const snapshot = view.records;
   const name = view.private ? 'this email' : login.account;
-  const service = Catalog.find(login.service)?.name || login.service;
+  const service = Catalog.label(Catalog.find(login.service)?.name || login.service);
   const title = report ? 'Clear suspension?' : 'Mark login suspended?';
   const details = report ?
     `Reported ${dateText(report.reported)}. Only clear this warning if ${name} can use ${service} again. Daymark will consider it for new subscriptions.` :
@@ -1122,7 +1139,7 @@ function confirmSuspension(login, report) {
   ask(title,details,report ? 'Clear suspension' : 'Mark suspended','Cancel',async () => {
     const records = await StorageBook.write(current => {
       if (!report) { return Ledger.change(current,null,flag); }
-      const remaining = Ledger.change(current,report,null);
+      const remaining = Ledger.clearSuspension(current,snapshot,report);
       if (remaining.some(r=>Ledger.accountKey(r.account) === Ledger.accountKey(report.account))) { return remaining; }
       return Ledger.change(remaining,null,{id:newRecordId(),account:report.account,service:'',status:'inactive',
         plan:'',price:null,cycle:'monthly',currency:'USD',start:null,withdrawal:'off',until:null,renewal:null,notes:''});
@@ -1171,7 +1188,8 @@ function actionsFor(record) {
   };
 }
 
-$('gesture-help').onclick = () => showPanel('Quick actions', `<p>Drag the six-dot handle beside a service onto an action and release. In a collapsed account, drag the service itself. You can also tap or press Enter to choose an action.</p>
+$('gesture-help').onclick = () => showPanel('Quick actions', `<p>Drag the six-dot handle up or down to reorder services within one email. Use the default sort. In a collapsed account, drag the service itself.</p>
+  <p>Drag sideways for quick actions, or tap the handle or press Enter to choose an action.</p>
   <div class="instructions">
     <p><strong>Start today</strong> keeps earlier dates and starts a new period.</p>
     <p><strong>Stop renewal</strong> keeps access through the date shown. <strong>End now</strong> ends access today.</p>
@@ -1187,7 +1205,7 @@ $('rows').onclick = event => {
   const ownerId = event.target.closest('[data-owner]')?.dataset.owner;
   const source = view.records.find(r => r.id === ownerId);
   if (!source) { return; }
-  if (button?.dataset.suspension) {
+  if (button?.dataset.suspension && !button.hasAttribute('data-grab')) {
     const report = view.records.find(r=>r.id === button.dataset.suspension);
     return confirmSuspension(report,report);
   }
@@ -1204,6 +1222,7 @@ $('rows').onclick = event => {
   const record = view.records.find(r => r.id === id);
   if (!record || (!button && !window.getSelection().isCollapsed)) { return; }
   if (button?.hasAttribute('data-grab')) { quick.open(record,button); }
+  else if (record.status === 'suspended') { confirmSuspension(record,record); }
   else if (button?.hasAttribute('data-options')) { actionsFor(record); }
   else { edit(record); }
 };
@@ -1351,7 +1370,7 @@ $('filters').onclick = () => {
 };
 
 function showHelp() {
-  showPanel('Withdrawal windows', `<p>Daymark marks 14 calendar days after signup by default. The last day shows as “Ends today”. Renewals don’t restart the countdown.</p>
+  showPanel('Withdrawal windows', `<p>For a 14-day window, Daymark reminds you on day 13. Signup counts as day 1. The reminder shows “Ends today” on day 13. Renewals don’t restart the countdown.</p>
     <p>These are reminders. Your eligibility depends on the purchase, and a non-working day can extend the legal deadline.</p>
     <p>Choose <strong>Custom date</strong> in the editor to set a confirmed deadline, or <strong>Off</strong> to stop tracking it.</p>
     <a class="button" target="_blank" rel="noopener noreferrer" href="https://europa.eu/youreurope/citizens/consumers/shopping/returns/">Read EU guidance ${icon('arrow-up-right')}</a>`);

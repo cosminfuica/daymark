@@ -6,20 +6,20 @@ Use a fresh checkout for these checks. The browser tests use invented accounts a
 
 From a Git checkout, run `bash tests/install.sh` to check a fresh install, a failed download, and a repeat install. It uses a temporary home and a local archive of `HEAD` instead of downloading from GitHub.
 
-Install Node.js 24 or newer. From the project root, run the 40 tests for dates, prices, account history, storage, the HTTP server, and startup.
+Install Node.js 24 or newer. From the project root, run the tests for dates, prices, account history, storage, the HTTP server, and startup.
 
 ```sh
 node --test tests/*.test.cjs
 ```
 
-The other 47 tests use Google Chrome and the Playwright library. If you already have Playwright on the Node module path, skip the installation command.
+The browser tests use Google Chrome and the Playwright library. If you already have Playwright on the Node module path, skip the installation command.
 
 ```sh
 npm install --no-save --package-lock=false playwright
 node --test --test-concurrency=1 --test-timeout=45000 tests/browser.cjs tests/host-browser.cjs
 ```
 
-To run all 87 tests together, use the same setup and run this command.
+To run all tests together, use the same setup and run this command.
 
 ```sh
 node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/browser.cjs tests/host-browser.cjs

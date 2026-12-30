@@ -27,4 +27,4 @@ Amounts below are USD unless a market is named. Choose **Purchased via → Offic
 - **Other**, **Custom plan** and manual amounts cover negotiated rates, special offers and services outside the list. An empty price means unknown. A zero price means you paid nothing.
 - Changing the catalog never edits a saved record. To update a recorded price, open the entry, choose the suggested amount or type what you paid, and save it.
 
-Track each charge once. A single subscription can include multiple tools, such as ChatGPT and Codex. Daymark keeps separately named services distinct when it ranks emails.
+Track each charge once. Codex and ChatGPT share a plan, as do Antigravity and Gemini. Daymark combines each pair when it ranks emails but keeps existing charges separate.

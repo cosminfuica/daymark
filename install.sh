@@ -15,7 +15,7 @@ install_daymark() {
   curl -qfsSL --proto '=https' --max-time 120 \
     https://github.com/cosminfuica/daymark/archive/refs/heads/main.tar.gz |
     tar -xz -C "$work/Daymark" --strip-components=1 \
-      daymark-main/{index.html,styles.css,app.js,catalog.js,icons.js,model.js,quick-actions.js,storage.js,assets,daymark,host}
+      daymark-main/{index.html,styles.css,app.js,catalog.js,icons.js,model.js,service-order.js,quick-actions.js,storage.js,assets,daymark,host}
 
   # Publish only a complete download, without replacing a concurrent install.
   mv -n "$work/Daymark" "$HOME/"

@@ -11,6 +11,34 @@ const contact = {...base,id:'login',account:'free@example.com',service:'',start:
   status:'inactive',price:null,withdrawal:'off',notes:''};
 const decode = records => L.parseBackup(JSON.stringify({version:1,records}));
 
+test('end-only periods keep the actual end through recommendations, restart and backup',()=>{
+  for (const [field,kind] of [['until','Access ends'],['ended','Ended']]) {
+    const past = {...base,status:'canceled',start:null,withdrawal:'off',[field]:'2026-03-05'};
+    const records = decode(L.change([],null,past,day));
+    assert.deepEqual(L.events(records,'2026-03').map(e=>[e.kind,e.date]),[[kind,'2026-03-05']]);
+    assert.equal(L.recommend(records,'ChatGPT',day)[0]?.end,'2026-03-05');
+    assert.equal(L.accounts(records,day)[0].first,null);
+    assert.equal(L.summarize(records,day).open,0);
+    const [active] = decode([L.apply(past,'start',day)]);
+    assert.equal(L.lastEnd(active,day),'2026-03-05');
+    assert.equal(L.describe(active,day).deadline,'2026-04-07');
+    assert.deepEqual(L.timeline([active]).map(e=>e.kind),[kind,'Subscribed']);
+    for (const edit of [{withdrawal:'14d'},{[field]:null},{[field]:'2026-02-31'},{claimed:day}]) {
+      assert.throws(()=>decode([{...past,...edit}]));
+    }
+  }
+});
+
+test('resuming access with only a paid-through date uses the next billing day without inventing a signup',()=>{
+  const ending = {...base,status:'canceled',start:null,until:'2026-03-31',withdrawal:'off'};
+  assert.equal(L.recommend([ending],'Codex',day).length,0);
+  const [active] = decode([L.apply(ending,'resume',day)]);
+  assert.equal(active.start,null);
+  assert.equal(L.nextRenewal(active,day),'2026-04-01');
+  assert.deepEqual(L.timeline([active]),[]);
+  assert.equal(decode([L.apply(active,'stop',day)])[0].until,ending.until);
+});
+
 test('email groups preserve aliases and count each active service once across plans', () => {
   const groups = L.accounts([
     base,
@@ -40,7 +68,7 @@ test('recording and clearing a claim changes only the reminder and calendar', ()
   assert.equal(L.describe(claimed,day).state,'Active');
   assert.equal(L.summarize([claimed],day).costs[0].monthly,2000);
   assert.equal(L.events([claimed],'2026-03').some(e=>e.kind==='Withdrawal claimed' && e.date===day),true);
-  assert.equal(L.events([claimed],'2026-04').some(e=>e.kind==='Withdrawal'),false);
+  assert.equal(L.events([claimed],'2026-03').some(e=>e.kind==='Withdrawal'),false);
   assert.equal(L.describe(L.apply(claimed,'unclaim',day),day).open,true);
   assert.throws(()=>L.apply(claimed,'claim',day));
   assert.throws(()=>L.apply({...base,withdrawal:'off'},'claim',day));
@@ -57,7 +85,7 @@ test('ending then starting again preserves prior dates, claim, price, notes and 
   assert.equal(next.previous[0].start,base.start);
   assert.equal(next.previous[0].ended,day);
   assert.equal(next.previous[0].claimed,day);
-  assert.equal(L.describe(next,'2026-04-05').remaining,14);
+  assert.equal(L.describe(next,'2026-04-05').remaining,12);
   assert.equal(L.describe(next,'2026-04-05').next,'2026-05-05');
   const records = decode([next]);
   const group=L.accounts(records,'2026-04-06')[0];
@@ -75,7 +103,7 @@ test('turning renewal off preserves access and resuming does not reset the clock
   assert.equal(L.describe(stopping,'2026-04-01').state,'Canceled');
   assert.equal(L.summarize([stopping],day).costs.length,0);
   const resumed = L.apply(stopping,'resume',day);
-  assert.equal(L.describe(resumed,day).remaining,6);
+  assert.equal(L.describe(resumed,day).remaining,4);
   assert.equal(L.describe(resumed,day).next,'2026-04-01');
   assert.equal(resumed.start,base.start);
   assert.throws(()=>L.apply(stopping,'resume','2026-04-01'));
@@ -117,7 +145,7 @@ test('overlapping periods keep custom withdrawal dates and validate their indepe
   const stopped = L.apply({...base,withdrawal:'2026-04-04'},'end',day);
   const started = L.apply(stopped,'start','2026-03-27');
   assert.equal(L.summarize([started],'2026-03-28').open,2);
-  assert.deepEqual(L.events([started],'2026-04').filter(e=>e.kind==='Withdrawal').map(e=>e.date),['2026-04-04','2026-04-10']);
+  assert.deepEqual(L.events([started],'2026-04').filter(e=>e.kind==='Withdrawal').map(e=>e.date),['2026-04-04','2026-04-08']);
   const [claimed] = decode([L.apply(started,'claim-0','2026-03-28')]);
   assert.equal(claimed.previous[0].claimed,'2026-03-28');
   assert.equal(claimed.claimed,undefined);
@@ -132,7 +160,7 @@ test('overlapping periods keep custom withdrawal dates and validate their indepe
 
 test('dated ended periods keep their own history, prices and reminders without changing active service totals',()=>{
   const past = {...base,id:'old',status:'canceled',start:'2025-01-01',ended:'2025-03-02',price:1350};
-  const recent = {...past,id:'recent',start:'2026-03-13',ended:'2026-03-16'};
+  const recent = {...past,id:'recent',start:'2026-03-14',ended:'2026-03-16'};
   const records = decode(L.change(L.change([base],null,past),null,recent));
   const [account] = L.accounts(records,day);
   assert.deepEqual([account.first,account.latest,account.active,account.total],['2025-01-01',base.start,1,1]);
