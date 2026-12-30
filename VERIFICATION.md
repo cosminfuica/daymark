@@ -6,7 +6,7 @@ Use a fresh checkout for these checks. The browser tests use invented accounts a
 
 From a Git checkout, run `bash tests/install.sh` to check a fresh install, a failed download, and a repeat install. It uses a temporary home and a local archive of `HEAD` instead of downloading from GitHub.
 
-Install Node.js 24 or newer. From the project root, run the 37 tests for dates, prices, account history, storage, and the HTTP server.
+Install Node.js 24 or newer. From the project root, run the 40 tests for dates, prices, account history, storage, the HTTP server, and startup.
 
 ```sh
 node --test tests/*.test.cjs
@@ -19,7 +19,7 @@ npm install --no-save --package-lock=false playwright
 node --test --test-concurrency=1 --test-timeout=45000 tests/browser.cjs tests/host-browser.cjs
 ```
 
-To run all 84 tests together, use the same setup and run this command.
+To run all 87 tests together, use the same setup and run this command.
 
 ```sh
 node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/browser.cjs tests/host-browser.cjs
@@ -33,6 +33,7 @@ node --test --test-concurrency=1 --test-timeout=45000 tests/*.test.cjs tests/bro
 |[Browser storage](tests/storage.test.cjs)|First visit, empty lists, blocked or full storage, unreadable records, and conflicts between tabs.|
 |[Standalone browser](tests/browser.cjs)|Account entry, dates, filters, pointer and emulated touch drag, keyboard navigation, Undo, privacy, calendar, and JSON backups.|
 |[Mac host](tests/host.test.cjs)|Durability across restarts, device ownership, private address selection, request validation, compression, and competing writes.|
+|[Mac startup](tests/command.test.cjs)|Immediate readiness, delayed readiness during a permission prompt, and timeout without a live service or a real wait.|
 |[Shared browser](tests/host-browser.cjs)|Updates between two browsers, reconnecting with a draft, stale responses, concurrent edits, and importing a backup without restoring a record another device deleted during review.|
 
 The [past subscription](README.md#add-a-past-subscription) checks cover a new email, an email with no services, multiple completed periods, and a past period for a currently active service. They verify the date range, claim history, active counts, spend, renewals, privacy, reloads, backup import, and visibility in a second browser.
