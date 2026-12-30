@@ -109,11 +109,12 @@ function sharedBook(encode) {
   function watch(show, status) {
     onChange = show;
     onConnection = status;
-    window.addEventListener('online',refresh);
-    window.addEventListener('pageshow',refresh);
-    document.addEventListener('visibilitychange',refresh);
-    setInterval(refresh,3000);
-    refresh().catch(reportError);
+    const refreshInBackground = () => { refresh().catch(reportError); };
+    window.addEventListener('online',refreshInBackground);
+    window.addEventListener('pageshow',refreshInBackground);
+    document.addEventListener('visibilitychange',refreshInBackground);
+    setInterval(refreshInBackground,3000);
+    refreshInBackground();
   }
 
   async function read() {
