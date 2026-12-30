@@ -32,6 +32,7 @@ const Ledger = (catalog => {
     return iso(Date.UTC(year, month - 1 + count, Math.min(d, last)));
   }
 
+  function months(date) { return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)); }
   function nextRenewal(record, from) {
     if (record.status !== 'active') return null;
     const anchor = record.renewal || record.start;
@@ -40,7 +41,6 @@ const Ledger = (catalog => {
       return shift(anchor, 7 * Math.max(first, Math.ceil(distance(anchor, from) / 7)));
     }
     const interval = 12 / cycles[record.cycle].perYear;
-    const months = date => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
     const offset = Math.max(first, Math.floor((months(from) - months(anchor)) / interval)) * interval;
     const date = addMonths(anchor, offset);
     return date < from ? addMonths(anchor, offset + interval) : date;
@@ -296,10 +296,11 @@ const Ledger = (catalog => {
       Number.isFinite(Date.parse(value)) && iso(value) === value;
   }
 
+  function channel(value) { return value === undefined || typeof value === 'string' && Object.hasOwn(catalog.channels,value); }
+  function text(value, limit, required = false) {
+    return typeof value === 'string' && value.length <= limit && (!required || value.trim().length > 0);
+  }
   function checkRecord(r) {
-    const channel = value => value === undefined || typeof value === 'string' && Object.hasOwn(catalog.channels,value);
-    const text = (value, limit, required = false) => typeof value === 'string' &&
-      value.length <= limit && (!required || value.trim().length > 0);
     if (!r || typeof r.id !== 'string' || !/^[\w-]{1,64}$/.test(r.id) || !text(r.account,180,true)) {
       throw new Error('Check the entry ID and account.');
     }

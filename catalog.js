@@ -8,8 +8,9 @@ const Catalog = (() => {
     return {name, legacy, seat, web:{USD:{monthly, yearly, quarterly}, RON:ron, CNY:cny, INR:inr}, apple};
   }
 
-  const appStore = (monthly, lei, yearly, annualLei) =>
-    ({USD:{monthly,yearly},RON:{monthly:lei,yearly:annualLei}});
+  function appStore(monthly, lei, yearly, annualLei) {
+    return {USD:{monthly,yearly},RON:{monthly:lei,yearly:annualLei}};
+  }
   const legacy = {legacy:true};
   const seat = {seat:true};
   const free = {name:'Free',free:true};
@@ -77,7 +78,9 @@ const Catalog = (() => {
     ]}
   ];
 
-  const normalize = value => value.trim().toLowerCase().replaceAll(/[-_ ]+/g,'');
+  function normalize(value) {
+    return value.trim().toLowerCase().replaceAll(/[-_ ]+/g,'');
+  }
   const lookup = new Map();
   for (const service of services) {
     for (const label of [service.name,...(service.aliases || [])]) lookup.set(normalize(label),service);

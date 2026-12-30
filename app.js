@@ -1225,6 +1225,7 @@ $('find-email').onclick = () => {
   service.focus();
 };
 
+const candidateName = choice => `<strong class="candidate-email">${escapeHTML(accountTitle(choice))}</strong>`;
 function refreshFinder() {
   const panel = $('recommendations');
   if (!panel || !$('panel').open) return;
@@ -1268,7 +1269,6 @@ function refreshFinder() {
     return;
   }
   const [best,...others] = choices;
-  const name = choice => `<strong class="candidate-email">${escapeHTML(accountTitle(choice))}</strong>`;
   function when(choice) {
     const days = distance(choice.end,view.day);
     const elapsed = days === 0 ? 'today' : days === 1 ? '1 day ago' : days + ' days ago';
@@ -1276,11 +1276,11 @@ function refreshFinder() {
     return `<span>Ended <time datetime="${choice.end}">${dateText(choice.end)}</time> · ${elapsed}</span>${active}`;
   }
   const option = choice => `<button type="button" class="alternative" data-candidate="${choice.record.id}">
-    <span>${name(choice)}${when(choice)}</span>${icon('arrow-right')}</button>`;
+    <span>${candidateName(choice)}${when(choice)}</span>${icon('arrow-right')}</button>`;
   displayResults(`<div class="pick stack">
       <div class="chosen">
         <span class="pair">${icon('circle-check')}${view.demo ? 'Sample recommendation' : 'Recommended'}</span>
-        ${name(best)}${when(best)}
+        ${candidateName(best)}${when(best)}
       </div>
       <button id="use-email" class="button primary" data-candidate="${best.record.id}">Use email${icon('arrow-right')}</button>
       ${warning}

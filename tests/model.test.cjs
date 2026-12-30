@@ -98,8 +98,8 @@ test('one provider can have distinct logins and independent edit and delete', ()
   assert.equal(change([{...subscription, status:'canceled'}], null, {...subscription,id:'third'}).length, 2);
 });
 
+const backup = records => JSON.stringify({ version:1, records });
 test('backup parsing rejects invalid data before changes and merges without overwriting', () => {
-  const backup = records => JSON.stringify({ version:1, records });
   assert.deepEqual(parseBackup(backup([subscription])), [subscription]);
   for (const bad of [
     '', 'null', '[]', '{}', '{"version":2,"records":[]}', backup([subscription, subscription]),

@@ -106,10 +106,13 @@ function sharedBook(encode) {
     }
   }
 
+  function refreshInBackground() {
+    refresh().catch(reportError);
+  }
+
   function watch(show, status) {
     onChange = show;
     onConnection = status;
-    const refreshInBackground = () => { refresh().catch(reportError); };
     window.addEventListener('online',refreshInBackground);
     window.addEventListener('pageshow',refreshInBackground);
     document.addEventListener('visibilitychange',refreshInBackground);

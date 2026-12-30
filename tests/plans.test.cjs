@@ -11,9 +11,9 @@ const base = {
 };
 const roundTrip = records => L.parseBackup(JSON.stringify({version:1,records}));
 
+const cost = (service,plan,cycle='monthly',via='web',currency='USD') =>
+  Catalog.price(service,plan,via,currency,cycle);
 test('tier prices match the chosen store, currency and actual billing interval',()=>{
-  const cost = (service,plan,cycle='monthly',via='web',currency='USD') =>
-    Catalog.price(service,plan,via,currency,cycle);
   assert.equal(cost('Codex','Plus'),2000);
   assert.equal(cost('Codex','Plus','monthly','apple'),1999);
   assert.equal(cost('Claude-Code','Pro','yearly'),20000);

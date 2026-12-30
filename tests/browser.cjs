@@ -398,11 +398,11 @@ test('email accounts combine services, preserve plus aliases, support email-only
   assert.match(await work.locator('.service-count').innerText(),/2 of 2 services active/);
 });
 
+async function point(element) {
+  const {x,y,width,height} = await element.boundingBox();
+  return {x:x+width/2, y:y+height/2};
+}
 async function drag(page, handle, action, touch = null) {
-  const point = async element => {
-    const {x,y,width,height} = await element.boundingBox();
-    return {x:x+width/2, y:y+height/2};
-  };
   const dispatch = (type, pos) => touch.send('Input.dispatchTouchEvent',{
     type,touchPoints:pos ? [{...pos,id:1}] : []
   });
