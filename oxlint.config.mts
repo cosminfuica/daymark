@@ -15,7 +15,6 @@ export default defineConfig({
     "quality/no-conditional-empty-object-spread": "off",
     "typescript/no-floating-promises": "off",
     "typescript/no-misused-promises": "off",
-    "typescript/no-require-imports": "off",
     "typescript/no-unsafe-unary-minus": "off",
     "typescript/require-array-sort-compare": "off",
     "typescript/unbound-method": "off",
@@ -24,4 +23,16 @@ export default defineConfig({
     "unicorn/numeric-separators-style": "off",
     "unicorn/prefer-string-replace-all": "off",
   },
+  overrides: [
+    {
+      // The Node host and tests are CommonJS, not ES modules.
+      files: ["host/*.cjs", "tests/*.cjs"],
+      rules: { "typescript/no-require-imports": "off" },
+    },
+    {
+      // Node loads the same catalog that index.html supplies to the classic script.
+      files: ["model.js"],
+      rules: { "typescript/no-require-imports": ["error", { allow: [String.raw`^\./catalog\.js$`] }] },
+    },
+  ],
 });
