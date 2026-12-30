@@ -10,7 +10,6 @@ export default defineConfig({
     "eqeqeq": "off",
     "typescript/no-floating-promises": "off",
     "typescript/no-misused-promises": "off",
-    "typescript/require-array-sort-compare": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/numeric-separators-style": "off",
     "unicorn/prefer-string-replace-all": "off",

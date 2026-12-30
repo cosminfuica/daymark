@@ -71,7 +71,7 @@ const Ledger = (catalog => {
     });
     return {
       state, deadline, remaining, access: state === 'Active' || state === 'Ending',
-      open, earlier, pending:pending.sort(), next: nextRenewal(record, on)
+      open, earlier, pending:pending.sort((a,b) => a.localeCompare(b)), next: nextRenewal(record, on)
     };
   }
 
@@ -132,7 +132,7 @@ const Ledger = (catalog => {
           if (period.start && period.start <= on) dates.push(period.start);
         }
       }
-      dates.sort();
+      dates.sort((a,b) => a.localeCompare(b));
       return {...group, active:active.size, total:services.size, stats:summarize(group.records, on),
         first:dates[0] || null, latest:dates.at(-1) || null};
     });

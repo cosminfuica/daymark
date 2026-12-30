@@ -55,7 +55,7 @@ test('one revision permits a single writer when requests overlap',async t=>{
   const url = server.localURL;
   const old = (await fetch(url+'/api/book')).headers.get('etag');
   const results = await Promise.all([[first],[second]].map(records=>write(url,old,records)));
-  assert.deepEqual(results.map(r=>r.status).sort(),[200,412]);
+  assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,412]);
   const kept = (await (await fetch(url+'/api/book')).json()).records;
   assert.deepEqual(kept,results[0].status===200?[first]:[second]);
 });
