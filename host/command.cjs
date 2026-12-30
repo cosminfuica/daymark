@@ -70,9 +70,11 @@ async function addresses(job) {
   try {
     const response = await fetch('http://127.0.0.1:'+port+'/api/status',{signal:AbortSignal.timeout(1000)});
     const data = await response.json();
-    if (response.ok && data.app === 'Daymark' && data.pid === job.pid && data.privateURL) return data;
-  } catch {}
-  return null;
+    return response.ok && data.app === 'Daymark' && data.pid === job.pid && data.privateURL ? data : null;
+  } catch {
+    // The listener may not be ready yet. Let start() retry the probe.
+    return null;
+  }
 }
 
 async function display(info) {
