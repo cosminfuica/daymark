@@ -4,6 +4,8 @@ Use a fresh checkout for these checks. The browser tests use invented accounts a
 
 ## Automated tests
 
+From a Git checkout, run `bash tests/install.sh` to check a fresh install, a failed download, and a repeat install. It uses a temporary home and a local archive of `HEAD` instead of downloading from GitHub.
+
 Install Node.js 24 or newer. From the project root, run the 37 tests for dates, prices, account history, storage, and the HTTP server.
 
 ```sh

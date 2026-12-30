@@ -56,14 +56,15 @@ You enter the details from your receipt. Daymark keeps each signup period, even 
 
 ## Quick start
 
-Download and unzip the repository, or clone it with Git:
+On macOS or Linux, run this command in Terminal to install Daymark in `~/Daymark`:
 
 ```sh
-git clone --quiet https://github.com/cosminfuica/daymark.git
-cd daymark
+curl -fsSL https://raw.githubusercontent.com/cosminfuica/daymark/main/install.sh | bash
 ```
 
-Open `index.html` from the folder in your browser. Keep the scripts and `assets` folder beside it. You don't need Node.js, a server, or a network connection. On your first visit, the footer shows:
+The [installer](install.sh) downloads the app from `main` and leaves any existing `~/Daymark` untouched. Prefer not to run a script? [Download the ZIP](https://github.com/cosminfuica/daymark/archive/refs/heads/main.zip) and unzip it instead.
+
+Open `index.html` in the installed or unzipped folder with your browser. Keep the folder in place so the browser can find your saved list. Daymark works offline without Node.js or a server. On your first visit, the footer shows:
 
 ```text
 5 emails · 7 plans
@@ -97,7 +98,7 @@ For example, after you cancel with a provider, choose **Stop renewal**. The char
 
 Use an awake Mac signed in to macOS with Node.js 24 or newer and [Tailscale](https://tailscale.com/download) running. Daymark looks for `tailscale` in `/usr/local/bin` or `/opt/homebrew/bin`. No npm packages are required.
 
-Run the host commands from the project folder:
+Run the host commands from the Daymark folder (`cd ~/Daymark` if you used the installer):
 
 | Command | What it does |
 |---|---|
@@ -192,6 +193,13 @@ Choose the system, light, or dark theme in settings. Each browser keeps its own 
 </details>
 
 ## Contributing
+
+Clone the repository with Git:
+
+```sh
+git clone --quiet https://github.com/cosminfuica/daymark.git
+cd daymark
+```
 
 From the checkout, use Node.js 24 or newer for the model, storage, and host tests:
 
