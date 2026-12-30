@@ -8,7 +8,6 @@ export default defineConfig({
   rules: {
     "curly": "off",
     "eqeqeq": "off",
-    "quality/no-conditional-empty-object-spread": "off",
     "typescript/no-floating-promises": "off",
     "typescript/no-misused-promises": "off",
     "typescript/require-array-sort-compare": "off",
