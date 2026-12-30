@@ -8,11 +8,13 @@ function start(readyMs) {
   ],{encoding:'utf8',timeout:5000,env:{READY_MS:String(readyMs)}});
 }
 
-test('start waits for a slow macOS drive permission prompt',()=>{
-  const result = start(25_000);
-  assert.equal(result.status,0,result.stderr);
-  assert.match(result.stdout,/http:\/\/100\.70\.80\.90:4387/);
-  assert.equal(result.stderr.match(/macOS/g)?.length,1);
+test('start waits through a slow macOS prompt even if readiness comes just before timeout',()=>{
+  for (const ms of [25_000,59_999]) {
+    const result = start(ms);
+    assert.equal(result.status,0,`${ms} ms: ${result.stderr}`);
+    assert.match(result.stdout,/http:\/\/100\.70\.80\.90:4387/);
+    assert.equal(result.stderr.match(/macOS/g)?.length,1);
+  }
 });
 
 test('start returns without a permission hint when the server is ready',()=>{

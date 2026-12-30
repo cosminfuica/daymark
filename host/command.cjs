@@ -109,17 +109,19 @@ async function start(persist) {
   }
   const started = performance.now();
   let prompted = false;
-  while (performance.now()-started < 60_000) {
+  for (;;) {
     const info = await addresses(service());
     if (info) {
       if (persist) { enableLogin(); }
       return display(info);
     }
-    if (!prompted && performance.now()-started >= 5000) {
+    const elapsed = performance.now()-started;
+    if (elapsed >= 60_000) { break; }
+    if (!prompted && elapsed >= 5000) {
       console.error('Still starting Daymark. Check for a macOS prompt asking Node to access the drive containing Daymark.');
       prompted = true;
     }
-    await delay(prompted ? 500 : 100);
+    await delay(Math.min(prompted ? 500 : 100,60_000-elapsed));
   }
   throw new Error('Daymark was not ready after 60 seconds. Run ./daymark status to check again. See '+log);
 }
