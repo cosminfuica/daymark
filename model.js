@@ -445,10 +445,12 @@ const Ledger = (catalog => {
       }
     }
     const key = savedKey(updated);
-    const planKey = !updated.ended && updated.status !== 'suspended' ? entryKey(updated) : null;
-    const newPlan = planKey && (!original || entryKey(original) !== planKey);
+    // A status change or Undo on a legacy charge does not create a shared plan.
+    const newPlan = !original || !sameLogin(original,updated) ||
+      original.plan.trim().toLowerCase() !== updated.plan.trim().toLowerCase();
+    const planKey = newPlan && !updated.ended && updated.status !== 'suspended' ? entryKey(updated) : null;
     if (records.some(r => r.id !== original?.id && (r.id === updated.id || savedKey(r) === key ||
-        (newPlan && r.status !== 'suspended' && entryKey(r) === planKey)))) {
+        (planKey && r.status !== 'suspended' && entryKey(r) === planKey)))) {
       throw new Error('This plan is already listed for that account. Change the login or edit the existing entry.');
     }
     if (original) { return records.map(r => r.id === original.id ? updated : r); }

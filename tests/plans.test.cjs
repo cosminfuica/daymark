@@ -122,6 +122,23 @@ test('shared plans use one preset, recommendation history and suspension across 
   assert.equal(cost('Antigravity','Google AI Plus'),499);
 });
 
+test('legacy charges under shared names can stop and undo independently without allowing duplicate edits',()=>{
+  for (const [service,alias] of [['Codex','ChatGPT'],['Antigravity','Gemini']]) {
+    const first = {...base,service};
+    const second = {...base,service:alias,id:'second'};
+    const both = roundTrip([first,second]);
+    const stopped = L.apply(first,'stop',day);
+    const one = L.change(both,first,stopped,day);
+    assert.deepEqual(L.change(one,stopped,first,day),both);
+    const neither = roundTrip(L.change(one,second,L.apply(second,'stop',day),day));
+    assert.deepEqual(L.summarize(neither,day).costs,[]);
+    for (const edit of [{plan:'Max'},{account:'other@example.com'},{service:'Cursor'}]) {
+      const different = {...second,...edit};
+      assert.throws(()=>L.change([first,different],different,second,day),/already listed/);
+    }
+  }
+});
+
 test('a report covers one login across service aliases, plans and stores, including after plan deletion',()=>{
   const next = {...old,id:'next',account:'work+lab@example.com',ended:'2023-02-01'};
   const other = {...old,id:'other',service:'Codex'};
