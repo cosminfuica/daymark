@@ -191,13 +191,13 @@ test('a stale tab cannot replace another edit, and a failed write preserves the 
   await p.locator('#plan').selectOption('__custom__');
   await p.locator('#custom-plan').fill('Retried plan');
   await p.evaluate(() => {
-    window.normalSet = Storage.prototype.setItem;
+    window.normalSet = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem');
     Storage.prototype.setItem = () => { throw new DOMException('Full','QuotaExceededError'); };
   });
   await p.locator('#save').click();
   await p.locator('#edit-error').filter({hasText:'Could not save'}).waitFor();
   assert.equal(await p.locator('#custom-plan').inputValue(),'Retried plan');
-  await p.evaluate(() => { Storage.prototype.setItem = window.normalSet; });
+  await p.evaluate(() => { Object.defineProperty(Storage.prototype, 'setItem', window.normalSet); });
   await save(p);
   await p.reload();
   assert.match(await p.locator('#rows').innerText(),/Retried plan/);
@@ -533,14 +533,14 @@ test('keyboard quick actions, stop and resume, and failed Undo preserve dates, s
   assert.equal(await p.locator('#withdrawal [value=off]').isDisabled(),true);
   await p.keyboard.press('Escape');
   await p.evaluate(() => {
-    window.normalSet = Storage.prototype.setItem;
+    window.normalSet = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem');
     Storage.prototype.setItem = () => { throw new DOMException('Full','QuotaExceededError'); };
   });
   await p.keyboard.press('Control+z');
   await p.locator('#receipt-text').filter({hasText:'Could not save'}).waitFor();
   assert.equal(await p.locator('#window-count').innerText(),'0');
   assert.equal(await p.locator('#undo').isVisible(),true);
-  await p.evaluate(()=>{Storage.prototype.setItem=window.normalSet});
+  await p.evaluate(() => { Object.defineProperty(Storage.prototype, 'setItem', window.normalSet); });
   await p.locator('#undo').focus();
   await p.keyboard.press('Enter');
   await p.getByText('Change undone',{exact:true}).waitFor();

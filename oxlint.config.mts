@@ -13,7 +13,6 @@ export default defineConfig({
     "typescript/no-misused-promises": "off",
     "typescript/no-unsafe-unary-minus": "off",
     "typescript/require-array-sort-compare": "off",
-    "typescript/unbound-method": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/numeric-separators-style": "off",
     "unicorn/prefer-string-replace-all": "off",
