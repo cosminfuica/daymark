@@ -1,169 +1,225 @@
-# Daymark
+<div align="center">
+  <a name="readme"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/banner-dark.svg">
+    <img src=".github/readme/banner-light.svg" alt="Daymark - Which email did you subscribe with?" width="100%">
+  </picture>
 
-Daymark tracks subscriptions by email address. See which services are active on each login, when you first subscribed, when you last started a plan, and how long you have left to record a withdrawal.
+  <p>Daymark groups subscriptions by email. Check access, renewals, withdrawal windows, and spending by currency. Work offline or share one list across your devices through a Mac.</p>
 
-![Daymark showing sample accounts, renewal dates, and withdrawal countdowns](docs/overview.png)
+  <p>
+    <a href="https://github.com/cosminfuica/daymark/stargazers"><img src="https://img.shields.io/github/stars/cosminfuica/daymark?style=social" alt="GitHub stars"></a>
+    &nbsp;
+    <a href="#quick-start"><img src="https://img.shields.io/static/v1?label=browser&amp;message=offline&amp;color=176342" alt="Works offline in a browser"></a>
+    &nbsp;
+    <a href="#configuration"><img src="https://img.shields.io/static/v1?label=Mac%20host&amp;message=Node.js%2024%2B&amp;color=005f72" alt="Optional Mac host requires Node.js 24 or newer"></a>
+  </p>
 
-## Use it on one device
+  <p>
+    <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/cta-start-dark.svg"><img src=".github/readme/cta-start-light.svg" alt="Get started" height="44"></picture></a>
+    &nbsp;
+    <a href="https://github.com/cosminfuica/daymark/archive/refs/heads/main.zip"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/cta-download-dark.svg"><img src=".github/readme/cta-download-light.svg" alt="Download ZIP" height="44"></picture></a>
+  </p>
 
-Download or clone this repository. Open [index.html](index.html) from the project folder in your browser. Keep the assets and scripts beside it. The standalone page works offline and stores your records in that browser profile.
+  <p>
+    <a href="#how-it-works"><b>How it works</b></a> &middot;
+    <a href="#quick-start"><b>Quick start</b></a> &middot;
+    <a href="#usage"><b>Usage</b></a> &middot;
+    <a href="#configuration"><b>Configuration</b></a> &middot;
+    <a href="#contributing"><b>Contributing</b></a>
+  </p>
 
-## Share one list across devices
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/homepage-dark.png">
+    <img src=".github/readme/homepage.png" alt="Daymark sample list: the work email has both Codex and Cursor. Codex has three days left in its estimated withdrawal window." width="100%">
+  </picture>
 
-Use a Mac that stays awake and signed in. The host needs Node.js 24 or newer and a running Tailscale client. Daymark looks for the Tailscale command in `/usr/local/bin` or `/opt/homebrew/bin`. The app uses built-in Node modules and needs no package installation.
+  <p align="center">
+    <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-1-dark.svg"><img src=".github/readme/spec-1-light.svg" alt="First run: Open index.html" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-2-dark.svg"><img src=".github/readme/spec-2-light.svg" alt="Offline storage: Browser profile" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-3-dark.svg"><img src=".github/readme/spec-3-light.svg" alt="Backup file: Plain-text JSON" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-4-dark.svg"><img src=".github/readme/spec-4-light.svg" alt="Service presets: 10 plus custom services" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-5-dark.svg"><img src=".github/readme/spec-5-light.svg" alt="Shared host: macOS" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-6-dark.svg"><img src=".github/readme/spec-6-light.svg" alt="Host runtime: Node.js 24+" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-7-dark.svg"><img src=".github/readme/spec-7-light.svg" alt="Private access: Tailscale" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-8-dark.svg"><img src=".github/readme/spec-8-light.svg" alt="Shared storage: SQLite" width="25%"></picture>
+  </p>
+</div>
 
-```sh
-git clone https://github.com/cosminfuica/daymark.git
-cd daymark
-./daymark start
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/rule-dark.svg"><img src=".github/readme/rule-light.svg" alt="" width="100%"></picture>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/tile-preview-dark.webp"><img src=".github/readme/tile-preview-light.webp" alt="Sample walkthrough: compare the plans on one email, find a login for Codex, check monthly and annual spend, then review the calendar." width="66%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/tile-stack-1-2-dark.webp"><img src=".github/readme/tile-stack-1-2-light.webp" alt="Find a login to reuse: compare last end dates. Check the next deadline: track each signup separately." width="33%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/tile-feature-3-dark.webp"><img src=".github/readme/tile-feature-3-light.webp" alt="Check your spending: total costs by currency." width="33%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/tile-feature-4-dark.webp"><img src=".github/readme/tile-feature-4-light.webp" alt="Track access after canceling: record the last paid day." width="33%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/tile-feature-5-dark.webp"><img src=".github/readme/tile-feature-5-light.webp" alt="Skip suspended logins: flag an email and service." width="33%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/tile-code-dark.webp"><img src=".github/readme/tile-code-light.webp" alt="Share one list across devices: run ./daymark start on a Mac with Node.js 24+ and Tailscale." width="66%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/tile-list-dark.webp"><img src=".github/readme/tile-list-light.webp" alt="Purchased via: Official website, Apple App Store, Google Play or Other." width="33%"></picture>
+</p>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/rule-dark.svg"><img src=".github/readme/rule-light.svg" alt="" width="100%"></picture>
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Email or login] --> B[Service and plan] --> C[Dates and price]
+  C --> D[Calendar and spending]
 ```
 
-Use `./daymark` from the project folder. To run `daymark` from any folder, add this link if `~/.local/bin` is on your PATH.
+You enter the details from your receipt. Daymark keeps each signup period, even when you return to the same plan. **Daymark never buys, cancels, or files a withdrawal for you.** Make those changes with the provider, then record them here.
+
+## Quick start
+
+Download and unzip the repository, or clone it with Git:
+
+```sh
+git clone --quiet https://github.com/cosminfuica/daymark.git
+cd daymark
+```
+
+Open `index.html` from the folder in your browser. Keep the scripts and `assets` folder beside it. You don't need Node.js, a server, or a network connection. On your first visit, the footer shows:
+
+```text
+5 emails · 7 plans
+```
+
+> [!TIP]
+> Try **Find email** with **Codex**. The sample recommendation is `personal@example.com`. The work email still has access.
+
+Choose **Add account** and enter an email or login name. Select **Email only** to save it without a service. Otherwise, choose a service and plan, check the purchase date and price, then save. Your first save replaces the examples. To start empty, dismiss **Sample data**.
+
+## Usage
+
+| To do this | In Daymark |
+|---|---|
+| Put another service on an email | Choose **Add service** or **+** beside the email. Daymark suggests an unused service. To reuse a plan on a different email, open **Subscription actions** and choose **Add another account**. |
+| Record a purchase | Set **Purchased via**, **Billing cycle**, and **Currency**. Check the [suggested price](PRICING.md) against your receipt for the whole cycle. Override it or enter a missing price. Use **Other** and **Custom plan** for names outside the catalog. |
+| Compare logins | Choose **Collapse all** to keep names and statuses visible. **Active** counts emails with access to at least one service. **Inactive** includes empty accounts. The top summary counts plans, even when two plans share a service. |
+| Find an earlier end date | Open **Filter**, choose a service, and sort by **End date**. **Ended from** and **Ended through** include both days. The header shows the latest matching end. Undated emails sort last and disappear from date ranges. **Reset** clears the filters. |
+| Add a past subscription | Open the email's history and choose **Add past subscription**. The same action on a service also fills in the plan. For a new email, choose **Ended**. Enter the start and end dates, then **Save past subscription**. |
+| Check upcoming dates | Choose **Calendar**. On wider screens, select a marked day to narrow the list. An earlier period opens history. A current entry opens its editor. |
+| Update a plan | Drag the six-dot handle onto an action, or drag the service on a collapsed email. You can also tap the handle, press Enter, or open **Subscription actions**. Press Escape or release outside the targets to cancel. |
+| Undo a quick update | While the confirmation is visible, check the email and choose **Undo**, `Cmd+Z` on Mac, or `Ctrl+Z` on Windows. |
+
+For example, after you cancel with a provider, choose **Stop renewal**. The charge drops out of recurring spend, but the login stays active through **Access until**. Use **End now** only if access ended today.
+
+## Configuration
+
+<a name="share-one-list-across-devices"></a>
+<details>
+<summary><b>How do I share one list across devices?</b></summary>
+
+Use an awake Mac signed in to macOS with Node.js 24 or newer and [Tailscale](https://tailscale.com/download) running. Daymark looks for `tailscale` in `/usr/local/bin` or `/opt/homebrew/bin`. No npm packages are required.
+
+Run the host commands from the project folder:
+
+| Command | What it does |
+|---|---|
+| `./daymark start` | Starts the service and prints its addresses. It runs until you stop it or log out. You can close Terminal or lock the screen. |
+| `./daymark status` | Shows the addresses and login setting. |
+| `./daymark start --login` | Also starts the service at future macOS logins. Sign in after a reboot. |
+| `./daymark restart` | Reloads code without changing records or the login setting. |
+| `./daymark stop` | Stops both listeners and disables login startup. Keeps the database. |
+
+Open **On this Mac** locally. On another untagged device signed in to the same Tailscale account, open **Your Tailscale devices**. Try the private IP if the name fails. The green **Mac mini** label identifies the shared list. It starts empty.
+
+Daymark listens on loopback and the Mac's Tailscale IPv4 address on port `4387`. The private listener checks [device ownership](https://tailscale.com/docs/reference/tailscale-cli#whois). Anyone with local access to the Mac can open the loopback address. There is no Daymark password. The URLs use HTTP. [Tailscale encrypts traffic between devices](https://tailscale.com/docs/concepts/tailscale-encryption). **Never expose this port to the public internet.**
+
+Visible tabs check for saves every three seconds. If **Offline** appears, the tab keeps the last saved view. Keep it open to retain your draft. Save again after reconnecting. If another device changed that record, review the newer version first.
+
+To run `daymark` outside the project folder, use this optional link if `~/.local/bin` is on your `PATH`:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
 ln -s "$PWD/daymark" "$HOME/.local/bin/daymark"
 ```
 
-### Host commands
+</details>
 
-|Command|What it does|
-|---|---|
-|`daymark start`|Start in the background. Closing Terminal leaves Daymark running.|
-|`daymark status`|Print the addresses and the login setting.|
-|`daymark restart`|Reload the app after a code change. Keep the records and login setting.|
-|`daymark start --login`|Also start Daymark whenever you sign in to macOS.|
-|`daymark stop`|Stop both addresses and turn off login startup. Keep the data.|
+<details>
+<summary><b>How do I back up my list or move it to the Mac?</b></summary>
 
-Without the login option, the app runs until you stop it or log out. Screen lock is fine. Keep the mini awake, signed in and connected to Tailscale. After a reboot, sign in to macOS first.
+The local file saves to one browser profile. Moving the file or clearing site data can make that list unavailable. The shared list lives in `~/Library/Application Support/Daymark/book.sqlite` on the Mac. Keep the folder private.
 
-### Open it from another device
+1. Open the original file in the browser profile you used to save your records.
+2. In **Settings and backups**, choose **Export backup**. Keep the JSON private. It contains emails, prices, notes, history, and suspension reports in plain text.
+3. Open the destination list. Choose **Import backup** on the empty page or in settings and select the JSON file.
+4. Review the counts and warnings. An older backup can include a suspension you cleared. Choose **Import accounts**.
+5. Check the shared list on another device. Use the shared address for future edits.
 
-1. Connect the device to [Tailscale](https://tailscale.com/download) using the same account as the Mac mini.
-2. Open the **Your Tailscale devices** address from `daymark status`. Bookmark it. Use the private IP address if the name does not resolve.
-3. Use **On this Mac** in a browser on the mini. The green **Mac mini** label identifies the shared list. All three addresses use the same records.
+Daymark imports only entries shown as new and skips duplicates added during review. It never uploads the browser copy automatically. Keep a separate backup of the shared list too.
 
-Daymark listens on the mini's loopback address and its Tailscale IPv4 address on port 4387. The private listener uses [Tailscale identity](https://tailscale.com/docs/reference/tailscale-cli#whois) to allow untagged devices owned by the same Tailscale user. Anyone with local access to the mini can also open its loopback address. There is no separate Daymark password. The URL uses HTTP. [Tailscale encrypts traffic between devices](https://tailscale.com/docs/concepts/tailscale-encryption). Do not expose this port to the public internet.
+</details>
 
-Open tabs check for new saves every three seconds while visible. If the mini disconnects, an open tab keeps the last saved view and shows **Offline**. Keep the tab open to retain a draft. After it reconnects, save the draft again. If another device changed that same record, review the newer version before reapplying your edits.
+<a name="choose-an-email-for-your-next-subscription"></a>
+<details>
+<summary><b>Which email does Daymark suggest?</b></summary>
 
-### Bring over your current records
+Choose **Find email** and select a service. Daymark compares the most recent end date for each email and suggests the one that has gone longest without that service. If one login ended in October and another ended in March and again in December, October wins.
 
-1. Open the [original local page](index.html) in the browser profile you used before. It still works offline.
-2. In **Settings and backups**, choose **Export backup**.
-3. Open the shared address. Choose **Import backup** on the empty page or in settings.
-4. Choose the JSON file. Review the counts and select **Import accounts**.
-5. Check the email list on another connected device. Use the shared address on every device for future edits.
+Daymark skips current access, scheduled plans, reported suspensions, and unknown latest ends for that service. **Access until** includes the selected day. Select **Only emails with no active plans** to exclude other active services too. **Use email** fills in the form. Review the details after you buy.
 
-The original browser copy stays separate. Daymark never uploads it automatically. The import adds only entries marked as new during review and skips any duplicates added in the meantime.
+Daymark ignores case and surrounding spaces when grouping emails, but keeps plus aliases separate. Filters narrow service rows without changing the account totals or the overall summary.
 
-## Start with an email
+</details>
 
-Choose **Add account** and enter the address or login name. Select **Email only** if you have no services to add yet. The shared page starts empty. The standalone file shows examples until your first save or until you choose **Sample data ×**.
+<a name="flag-a-suspended-login"></a>
+<details>
+<summary><b>How do I flag a suspended login?</b></summary>
 
-Use **Add service** or **+** on an email to reuse that address. The form suggests the next unused service. To use the same plan on a second address, choose **… → Add another account**.
+Choose **Mark suspended** in the service menu and confirm the email and service. Without a plan, use **Add account** or **Add service** and set **Status** to **Suspended**. After upgrading, refresh open tabs before your first report.
 
-1. Select **Service** and **Plan**. The list includes Codex, Claude Code, Antigravity, Cursor, Kimi, GLM, ChatGPT, Gemini, GitHub Copilot and Perplexity. Choose **Other** to type a service or **Custom plan** to type a tier. Daymark remembers saved names.
-2. Set **Status** and **Purchased via**. Use **Google Play** for Android, **Apple App Store** for Apple purchases, or **Official website** for direct billing. Existing records without a store show **Not recorded**.
-3. Check **Subscribed on**, **Billing cycle** and **Currency**. A matching [published rate](PRICING.md) fills in the price for the whole billing cycle. You can change it. For an unlisted store rate, select a previous price or enter the amount from your receipt.
-4. Save the subscription. **Free** sets **No subscription** so a free login stays out of active plans and recurring spend.
+The warning covers every plan and store for that email and service. Claude and Claude Code match. Codex and ChatGPT are separate. Reports sync on the shared list, travel with backups, and survive deletion of the last plan. Find reports under **Filter**, **Show**, **Suspended logins**.
 
-- **All**, **Active** and **Inactive** count email addresses. If even one service has access, the email is active. **Inactive** includes saved emails without services.
-- Each email shows its earliest recorded subscription, latest start, active service count and recurring monthly spend. Two plans for the same service count as one service. The banner counts individual plans. **Collapse all** keeps the service names and statuses in view.
-- **Filter** narrows the service rows. For example, **Inactive services** can show a canceled plan on an otherwise active email. The email summary still covers the whole account. The banner covers your whole list.
-- Addresses are grouped ignoring case and surrounding spaces. A plus alias stays separate. Never enter passwords, payment details or access tokens.
+Daymark blocks new starts, scheduled subscriptions, and resumed renewals for that login. Existing charges still count. You can record past periods, changes to billing, or claims. When access returns, choose **Clear suspension** on the warning or in the editor. Clearing a report never starts a plan.
 
-## Choose an email for your next subscription
+</details>
 
-1. Select **Find email** beside the filter on the overview.
-2. Choose a service such as **Claude Code**. Daymark compares each email’s most recent end date for that service and recommends the one that has gone longest without it.
-3. Check **Only emails with no active plans** to exclude addresses that still have access to another service.
-4. Select **Use email** or an alternative address. Review the prefilled subscription and save it after you buy. Daymark never purchases a subscription.
+<a name="add-a-past-subscription"></a>
+<details>
+<summary><b>How do I keep past periods, renewals, and claims separate?</b></summary>
 
-Suppose one address last ended in October. Another ended in March and again in December. Daymark suggests the October address. The December return is the second address’s most recent end.
+Use **Ended** for a completed period. Both dates must be today or earlier, with the end on or after the start. The price is optional. Record an earlier claim under **Earlier dates and notes**. Daymark warns about duplicate periods. A past period appears in history and on the calendar without adding recurring spend. A recent signup can still have an open withdrawal window.
 
-Current access, scheduled subscriptions, a reported suspension and an unknown latest end date exclude an email for that service. **Access until** includes the selected day. **End now** makes an otherwise eligible login available immediately. Emails without a known end date stay out of the ranking. The recommendation uses your saved records, so record any changes you made with the provider.
+Use **Canceled** if renewal stopped. Enter the last paid day in **Access until**, or leave it blank if unknown. **Resume renewal** restores the recurring estimate without resetting the signup date. **Start today** saves earlier dates and carries the current price and notes into the new period. It starts a new withdrawal estimate unless you turned tracking off for the previous paid period.
 
-## Flag a suspended login
+If two reminders overlap, check the start date under **Current** or **Earlier**. **Withdrawal claimed** records today and closes just that reminder. It does not change access or billing. **Clear claim** restores the reminder if the window is still open.
 
-- On a saved service, choose **… → Mark suspended** and confirm the email and service. If you have no subscription to record, choose **Add account** or **Add service**, select the service and set **Status → Suspended**.
-- The email keeps a warning even when collapsed or after you delete the last plan. **Filter → Show → Suspended logins** finds all reports. **Find email** lists affected logins separately. The email suggestions in an active subscription form also skip suspended logins for the selected service.
-- Daymark warns you in the editor and blocks new starts, scheduled subscriptions and resumed renewals for that login. You can still add ended periods, update existing billing, stop renewal, end a plan or record a withdrawal claim.
-- Once you can use the service again, select the warning and confirm **Clear suspension**. You can also clear it in the editor without losing the draft. Clearing a report never starts a plan.
+</details>
 
-A report covers all plans and purchase channels for that email and service. For example, **Claude** and **Claude Code** match. Separate service entries such as **Codex** and **ChatGPT** each need their own report. Other emails stay available.
+<details>
+<summary><b>How does Daymark estimate deadlines and costs?</b></summary>
 
-Daymark only knows about suspensions you report. It cannot stop a purchase on a provider’s site or cancel an existing charge. An active plan still counts toward spend until you record a billing change. Reports sync on the shared list and travel with backups. After upgrading, refresh any open tabs before you add the first report.
+- **Withdrawal windows** lists open estimates in deadline order. With the 14-day setting, a March 1 signup shows **Ends today** on March 15, using your local date. Renewals do not restart the clock. Choose **Custom date** or **Off** to override it. Check your purchase terms and [EU consumer guidance](https://europa.eu/youreurope/citizens/consumers/shopping/returns/) for eligibility and deadlines.
+- **Latest start** means a new period. To correct the original signup or set a different renewal schedule, edit **First subscribed** or **First billing date after signup**. A monthly plan billed on January 31 returns to March 31 after February.
+- **Monthly spend** shows monthly and annual estimates by currency. Daymark counts 52 weekly payments per year and never combines currencies. An asterisk means a price is missing. **Free** selects **No subscription** and adds no recurring cost.
 
-## Filter by end date
+</details>
 
-Open **Filter** on the overview. On narrow screens use the sliders icon. Choose **Service** and set **Sort by** to **End date**, then choose **Oldest first** or **Newest first**. Use **Ended from** and **Ended through** to narrow the results. Both boundaries are inclusive.
+<details>
+<summary><b>How do I hide personal details or switch themes?</b></summary>
 
-The filter can match a period saved by **Start today**. The email header shows the latest matching end. Undated emails sort last and drop out when a date range is set. Use **Find email** for a ranking that also excludes current access. Remove an active filter with its ×, or use **Reset** to clear the filters.
+Use the eye button to mask emails and prices on the overview and calendar until you turn it off or reload. The editor reveals the account. Masking only changes the display. Never enter passwords, payment details, or access tokens.
 
-## Add a past subscription
+Choose the system, light, or dark theme in settings. Each browser keeps its own preference. The sunrise and moonrise illustrations were made for Daymark with ImageGen. Interface icons come from [Lucide](https://lucide.dev/), service marks from [Lobe Icons](https://github.com/lobehub/lobe-icons), and the bundled typeface is [Geist](https://github.com/vercel/geist-font).
 
-1. For a new email, choose **Add account** and set **Status** to **Ended**. For an existing email, open its history and choose **Add past subscription**. The same shortcut in a service's **…** menu also fills in its service and plan.
-2. Enter **Subscribed on** and **Ended on**. Both dates can be today or earlier. The end must be on or after the start.
-3. Optionally enter the price for that period. If you already made a withdrawal claim, record its date under **Earlier dates and notes**.
-4. Choose **Save past subscription**.
+</details>
 
-Each past period has its own editable entry, even if you currently pay for the same service on the same email. It appears in the history and calendar without changing active access, recurring spend or renewals. A recent signup can still have an open withdrawal reminder.
+## Contributing
 
-Daymark warns you if you manually add the same email, service, plan and dates twice, including a period saved by **Start today**. Two existing plans can still end on the same day. Backups preserve each ended record by its ID.
-
-Use **Canceled** with **Access until** when you stopped renewal but still have paid access. Leave that date blank if you do not know when access ended.
-
-## Make a quick update
-
-Drag the six dots next to a service onto an action and release. On a collapsed email, drag the service itself. Tap the same control or press Enter to choose an action without dragging. Press Escape or release outside the targets to cancel. The **…** menu offers the same actions.
-
-|Action|What Daymark records|
-|---|---|
-|Start today|Starts a new period today. It keeps earlier dates, price and notes. A new withdrawal estimate starts unless tracking was explicitly turned off on the previous paid period.|
-|Stop renewal|Removes the recurring charge from estimates. Access stays active through the date shown.|
-|Resume renewal|Restores billing during the current period and keeps the original signup date.|
-|End now|Marks the service as canceled and records today as the end of access.|
-|Withdrawal claimed|Records today as the claim date and closes the countdown. Access and billing stay unchanged.|
-|Clear claim|Removes the claim date and restores the reminder if the window is still open.|
-
-If you restart while an earlier withdrawal window is still open, both reminders stay visible. Choose **Current** or **Earlier** by the start date under the action. Each claim closes only its own window.
-
-Select **Undo**, press **⌘Z** on Mac or press **Ctrl+Z** on Windows to reverse the most recent quick update while the confirmation is visible. Check the email in the confirmation. Changes apply only to Daymark. Start or cancel subscriptions and submit withdrawal requests with the provider separately.
-
-## Check dates and costs
-
-- Select the history icon on an email to see recorded signups, endings and claims. **Latest start** means a new subscription period. Automatic renewals are estimates on the **Calendar**.
-- Select a service to edit it. Set **Subscribed on** to the start of the period. Expand **Earlier dates** to backfill **First subscribed** or a claim date. A plan marked **Ending** counts as active through its **Access until** date.
-- **Withdrawal windows** shows open estimates in deadline order. The countdown uses your computer’s local date. A March 1 signup gives a March 15 reminder with **Ends today** on March 15. Renewals do not restart it. Use **Custom date** for a confirmed deadline or **Off** to disable tracking. Check [EU consumer guidance](https://europa.eu/youreurope/citizens/consumers/shopping/returns/) and your purchase terms for eligibility and deadlines.
-- Open **Calendar** to review events by month. On wider screens, choose a marked day to narrow the list. An earlier period opens the email history. A current entry opens its editor.
-- If billing follows a different schedule, set **First billing date after signup**. Daymark projects renewals from that date. A monthly plan billed on January 31 returns to March 31 after February.
-- Select **Monthly spend** to see monthly and annual estimates by currency. An asterisk means a price is missing. Daymark uses 52 weekly payments per year and keeps currencies separate.
-
-## Protect your data
-
-The eye button masks email addresses and prices on the overview and calendar until you turn it off or reload. The editor reveals the account. Masking only changes what appears on screen.
-
-The shared list lives in `~/Library/Application Support/Daymark/book.sqlite` on the mini. Keep that folder private. Stopping Daymark and clearing browser data leave the shared database intact. The original file stores a separate list in its browser profile. Moving the file or clearing site data can make that list unavailable.
-
-Keep a separate backup. Open **Settings and backups** and select **Export backup**. The JSON file contains emails, prices, suspension reports, subscription history and notes in plain text. Keep it private. When importing an older backup, check the number of warnings in the preview. It may include a suspension you have since cleared.
-
-## Run the checks
-
-Use Node.js 24 or newer for the date, host and persistence tests.
+From the checkout, use Node.js 24 or newer for the model, storage, and host tests:
 
 ```sh
 node --test tests/*.test.cjs
 ```
 
-With Playwright on the Node module path and Google Chrome installed, run the browser tests in isolated profiles.
+For the browser tests, install Google Chrome and [set up Playwright](VERIFICATION.md#automated-tests). Then run:
 
 ```sh
 node --test --test-concurrency=1 --test-timeout=45000 tests/browser.cjs tests/host-browser.cjs
 ```
 
-See [verification](VERIFICATION.md) for the test setup and coverage, and [design notes](DESIGN.md) for layout and interaction decisions.
+[Open an issue](https://github.com/cosminfuica/daymark/issues) with steps to reproduce the problem and say whether you opened the file or the shared address. Use sample data instead of attaching a personal backup. See the [design notes](DESIGN.md) and [verification guide](VERIFICATION.md).
 
-## Credits
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/contribute-dark.svg"><img src=".github/readme/contribute-light.svg" alt="Contributions are open. Run the checks above before sending a pull request." width="100%"></picture>
 
-The two Daymark illustrations were created for this project with the built-in ImageGen tool. Interface icons come from [Lucide](https://lucide.dev/) and service marks from [Lobe Icons](https://github.com/lobehub/lobe-icons). [Geist](https://github.com/vercel/geist-font) is bundled locally. The license texts are in [assets](assets/). Service names and marks identify the accounts you track.
+## License
+
+This repository does not specify a license for Daymark's code. The bundled assets have separate licenses for [Geist](assets/geist-OFL.txt), [Lucide](assets/lucide-LICENSE.txt), and [Lobe Icons](assets/lobe-icons-LICENSE.txt). Service names and marks identify the accounts you track.
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/outro-dark.svg">
+    <img src=".github/readme/outro-light.svg" alt="Open index.html to try the sample accounts." width="100%">
+  </picture>
+  <p><a href="#readme">Back to top</a></p>
+</div>
