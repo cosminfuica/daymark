@@ -19,6 +19,7 @@ if download_status=18 bash < install.sh; then exit 1; fi
 
 bash < install.sh
 cmp index.html "$HOME/Daymark/index.html"
+cmp service-order.js "$HOME/Daymark/service-order.js"
 diff -r assets "$HOME/Daymark/assets"
 [[ -x "$HOME/Daymark/daymark" && -f "$HOME/Daymark/host/command.cjs" ]]
 

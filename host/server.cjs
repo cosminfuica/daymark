@@ -45,7 +45,7 @@ function openBook(file,owner) {
 function publicFiles() {
   const types = {'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
     '.html':'text/html; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'};
-  const names = ['index.html','app.js','styles.css','icons.js','catalog.js','storage.js','model.js','quick-actions.js'];
+  const names = ['index.html','app.js','styles.css','icons.js','catalog.js','storage.js','model.js','service-order.js','quick-actions.js'];
   for (const asset of fs.readdirSync(path.join(root,'assets'),{withFileTypes:true})) {
     if (asset.isFile() && /\.(svg|woff2|webp)$/.test(asset.name)) { names.push('assets/'+asset.name); }
   }

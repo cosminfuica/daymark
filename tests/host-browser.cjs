@@ -82,6 +82,33 @@ test('two devices share additions, quick changes, Undo, and removals without kee
   await a.locator('tr').filter({hasText:'Claude Code'}).waitFor();
 });
 
+test('service order syncs and a stale move cannot overwrite a concurrent edit',async t=>{
+  const {visit} = await fixture(t);
+  const a = await visit(), b = await visit(390);
+  await start(a,'shared@example.com');
+  await save(a);
+  await a.locator('[data-add-service]').click();
+  await save(a);
+  await b.locator('tr').nth(1).waitFor();
+  await b.route('**/api/book',async route=>{
+    if (route.request().headers()['if-none-match']) { return route.fulfill({status:304}); }
+    await route.continue();
+  });
+  await b.locator('[data-grab]').first().click();
+  await a.locator('[data-grab]').first().click();
+  await a.getByRole('button',{name:'Move down'}).click();
+  await a.locator('#receipt').waitFor();
+  await a.locator('[data-edit]').first().click();
+  await a.locator('#price').fill('32');
+  await save(a);
+  await b.getByRole('button',{name:'Move down'}).click();
+  await b.locator('#receipt-text').filter({hasText:/order changed/}).waitFor();
+  await b.reload();
+  await b.locator('tr').nth(1).waitFor();
+  assert.deepEqual(await b.locator('.service strong').allInnerTexts(),['Codex','Claude Code']);
+  assert.match(await b.locator('tr').first().innerText(),/\$32/);
+});
+
 test('overlapping saves keep independent entries and reject conflicting drafts',async t=>{
   const {visit} = await fixture(t);
   const a = await visit(), b = await visit(390);
@@ -243,6 +270,7 @@ test('add a past subscription from an empty list and another from history on a s
   await past(a).click();
   assert.equal(await a.locator('#status').inputValue(),'ended');
   await a.locator('#account').fill('past@example.com');
+  await a.locator('#more-fields summary').click();
   await a.locator('#start').fill('2024-01-15');
   await a.locator('#ended').fill('2024-03-05');
   await save(a);
@@ -251,6 +279,7 @@ test('add a past subscription from an empty list and another from history on a s
   await past(b).click();
   assert.equal(await b.locator('#account').inputValue(),'past@example.com');
   assert.equal(await b.locator('#status').inputValue(),'ended');
+  await b.locator('#more-fields summary').click();
   await b.locator('#start').fill('2025-04-04');
   await b.locator('#ended').fill('2025-04-20');
   await save(b);
@@ -277,7 +306,7 @@ test('a shared recommendation refreshes and refuses a stale draft when another d
   await a.locator('#services').selectOption('Claude Code');
   await a.locator('#plan').selectOption('Pro');
   await a.locator('#via').selectOption('apple');
-  await a.locator('#start').fill('2025-03-01');
+  assert.equal(await a.locator('#start').isVisible(),false);
   await a.locator('#ended').fill('2025-03-18');
   await save(a);
   await b.getByRole('heading',{name:'choose@example.com'}).waitFor();
@@ -325,6 +354,7 @@ test('suspensions sync into open editors, menus and rankings, including a write 
   const a = await visit(), b = await visit(390);
   await a.locator('#add-past').click();
   await a.locator('#account').fill('blocked@example.com');
+  await a.locator('#more-fields summary').click();
   await a.locator('#start').fill('2025-01-03');
   await a.locator('#ended').fill('2025-03-05');
   await save(a);

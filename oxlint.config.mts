@@ -25,6 +25,10 @@ export default defineConfig({
       rules: { "no-unused-vars": ["error", { args: "none", varsIgnorePattern: "^_|^StorageBook$" }] },
     },
     {
+      files: ["service-order.js"],
+      globals: { Ledger: "readonly", view: "readonly" },
+    },
+    {
       files: ["quick-actions.js"],
       rules: { "no-unused-vars": ["error", { args: "none", varsIgnorePattern: "^_|^setupQuickActions$" }] },
       globals: {

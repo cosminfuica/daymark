@@ -56,19 +56,19 @@ Layout: Service, plan and purchase controls - pair related choices and let the d
 
 Layout: Find email and end date filters - put the service above a ranked list or optional dates -> stack (https://github.com/changeroa/StyleGallery/blob/main/patterns/stacking/stack.md). Each dialog owns scrolling. Wrap addresses in full and avoid horizontal scrolling or a nested results pane.
 
-Layout: Suspended logins - keep one warning per affected service below the email summary, even in compact view. Stack warnings in the account feed. Pair a named service with a review button and keep text legible when it wraps.
+Layout: Suspended logins use the existing service table and compact list. Put the red Suspended label in the status position. The document scrolls. Avoid full-width alerts and duplicate rows for the same report.
 
 ## 5. Components and behavior
 
 **Email accounts** groups services by login. Start with the login, active service count and the first and most recent signup for that email. Next show spend by currency and each service's status and dates. Third, update a single service or see earlier periods. Use [expanded accounts](docs/overview.png) for direct access. Keep the service names in a [compact view](docs/compact.png) when collapsed. Choose Add account for a new email or Add service beside the right email. Do not copy the same address into every visible detail row. The filter for inactive emails finds addresses with no active service. Service-level filters preserve the overall email summary.
 
-**Quick actions** use a visible grip, a pointer-following label, large labeled targets, a keyboard path and an undo button. Starting again creates a fresh subscription period. A stopped renewal leaves paid access until the indicated day. Ending access changes the local status immediately. Recording a claim suppresses its reminder separately. No action sends a request to a provider. The history view shows recorded dates, including old starts and any known endings and claims.
+**Quick actions** use a visible grip, a pointer-following label, large labeled targets, a keyboard path and an undo button. Drag vertically to reorder services under one email. Highlight the destination and name the position before release. A sideways drag reveals billing actions. Tap or press Enter for the same choices. Starting again creates a fresh subscription period. A stopped renewal leaves paid access until the indicated day. Ending access changes the local status immediately. Recording a claim suppresses its reminder separately. No action sends a request to a provider. The history view shows recorded dates, including old starts and any known endings and claims.
 
 **Overview** has one primary action, Add account. Show ongoing costs, how many plans are active and how many withdrawal windows are open. Groups stay in entry order during quick updates. The withdrawal summary sorts open estimates by deadline. Each email shows its service names, plans, prices and intervals, statuses, first and latest starts, withdrawal dates, days left and renewal or end dates. Calendar events open the current record or the email's history for a past period.
 
 **Editor** saves an email on its own or a service under that email. Put the address first. Preselect an unused preset for a second service and allow a custom name. Keep the plan, price and currency, billing interval, start date, status, withdrawal period or specific date, and an optional billing anchor or access end. Show the resulting date beside the input. Additional fields allow earlier starts and claims. Protect unsaved edits and require confirmation to delete.
 
-**Past subscriptions** use the same editor. Show **Subscribed on** and **Ended on** together for an ended period. Keep the price and billing cycle available for historical reference. A history shortcut reuses the email. A service shortcut also reuses the selected service and plan. Both create separate records and leave the existing plan untouched.
+**Past subscriptions** use the same editor. Ask for **Ended on** for completed periods or **Access until** for canceled renewals. Keep the price and billing cycle available. Preserve known signups and claims. Never infer a signup or a withdrawal deadline from an end date. A history shortcut reuses the email. A service shortcut also reuses the selected service and plan. Both create separate records and leave the existing plan untouched.
 
 **Plan selection** keeps the email first, then the service and plan, then the status and purchase channel. Use the existing native Select and Input controls. Keep the selected service mark. Offer custom names and saved custom plans. Show a suggested price for the selected channel, currency and billing interval next to the editable amount. Save stores the actual price, currency and purchase channel for this entry. Custom prices survive later changes and the catalog never rewrites saved prices. Keep unsupported combinations editable. Exclude exchange rates, payment credentials, automatic purchases and plan marketing.
 
@@ -76,7 +76,7 @@ Layout: Suspended logins - keep one warning per affected service below the email
 
 **Filters** follow the same dialog pattern. Select a service, optional inclusive end date range and order, then **Apply filters**. Show active choices above the accounts as removable buttons. For end date order compare the latest known end per matching email, with undated entries last. Filters keep the rest of the account summary intact.
 
-**Suspensions** apply to one email and service across plans, dates and stores. Show the warning above the service list and on the affected service. Let people report it from subscription actions or add a suspended login directly. Keep billing, reminders, claims and historical entries independent. Skip the email for this service in Find email and explain the exclusion. Allow clearing the report after confirming access has returned.
+**Suspensions** apply to one email and service across plans, dates and stores. Use the existing status badge on each affected plan. Without a plan, show the service and report date in a normal row. Let people report it from subscription actions or add a suspended login directly. Keep billing, reminders, claims and historical entries independent. Skip the email for this service in Find email and explain the exclusion. Allow clearing the report after confirming access has returned.
 
 **Data and appearance** provide backup and recovery and a choice of system, light or dark. A first visit to the standalone file uses labeled, disposable examples. One action hides them. The first personal save starts a separate list.
 
@@ -110,7 +110,8 @@ Leave out sign-in, provider credentials, ads, fabricated spend trends, decorativ
 |Privacy on|Masked names and amounts|Confirm opening the editor|None|Raw address in recommendations or attributes|Explicit reveal or dismiss|
 |Date range reversed|Native date validation|Correct either date|None|A partial filter|Valid range or reset|
 |Service or dates filtered|Matching rows and removable choices|Change or clear filters|Derive list|Changed global spend or account ownership|Reset or edit filters|
-|Adding a past subscription|Two required dates and optional price|Enter a start and end on or before today|Validate the range|Another plan's claim, end date or renewal|Save or discard|
+|Adding a past subscription|One required end date and optional price|Enter an end on or before today|Validate the date|A fabricated start, claim or renewal|Save or discard|
+|Moving a service|Drop position within this email|Drop or cancel|Save the new order once|Run a billing action or change emails|Save, conflict or cancel|
 |Past subscription saved|Ended row, history and calendar dates|Edit the entry or add another|Save a closed period|New renewal or recurring cost|Next action|
 |Saving|Values remain, repeat blocked|Wait|One write|Duplicate save|Settles or times out|
 |Invalid, stale or failed|Error and draft|Correct or reopen|None|Silent overwrite|Retry or dismiss|

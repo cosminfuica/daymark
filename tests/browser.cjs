@@ -43,10 +43,11 @@ test('two logins, withdrawal and renewal, cancel, discard, delete, and reload', 
   await p.locator('#plan').selectOption('Max');
   await p.locator('#price').fill('19,99');
   await p.locator('#start').fill('2026-03-15');
-  assert.equal(await p.locator('#end-preview').innerText(),'Mar 29, 2026');
+  assert.equal(await p.locator('#end-preview').innerText(),'Mar 27, 2026');
   await save(p);
   assert.equal(await rows.getByRole('row').count(),1);
-  assert.match(await rows.innerText(), /3 days left/);
+  assert.match(await rows.innerText(), /1 day left/);
+  assert.equal(await rows.locator('.track .filled').count(),1);
   assert.match(await rows.innerText(), /Apr 15, 2026/);
   await row('first@').getByTitle('Subscription actions').click();
   await p.getByText('Add another account', {exact:true}).click();
@@ -234,17 +235,17 @@ test('keyboard entry, inactive account, filter, reactivation and date rollover',
   await p.locator('#panel [data-quick=start]').click();
   await p.locator('#receipt').waitFor();
   assert.equal(await p.locator('#editor').isVisible(), false);
-  await p.locator('#rows').getByText('14 days left').waitFor();
-  await p.clock.setFixedTime(new Date('2026-04-09T12:00Z'));
+  await p.locator('#rows').getByText('12 days left').waitFor();
+  await p.clock.setFixedTime(new Date('2026-04-07T12:00Z'));
   await p.reload();
   await p.locator('#rows').getByText('Ends today').waitFor();
-  await p.clock.setFixedTime(new Date('2026-04-10T12:00Z'));
+  await p.clock.setFixedTime(new Date('2026-04-08T12:00Z'));
   await p.reload();
   assert.equal(await p.locator('#window-count').innerText(), '0');
   assert.equal(await p.locator('#active-count').innerText(), '1');
 });
 
-test('activating through the editor has the same 14-day default as the row menu', async t => {
+test('activating through the editor has the same day-13 reminder as the row menu', async t => {
   const page = await open(t);
   await page.locator('#add').click();
   await page.locator('#status').selectOption('inactive');
@@ -265,7 +266,7 @@ test('activating through the editor has the same 14-day default as the row menu'
   await page.reload();
   assert.equal((await saved())[0].id,records[0].id);
   assert.equal(await page.locator('#rows h2').innerText(),'dormant@example.com');
-  assert.match(await page.locator('#rows').innerText(),/14 days left/);
+  assert.match(await page.locator('#rows').innerText(),/12 days left/);
   assert.equal(await page.locator('#window-count').innerText(), '1');
 });
 
@@ -432,6 +433,50 @@ async function drag(page, handle, action, touch = null) {
   assert.equal(await page.locator('dialog[open]').count(),0);
 }
 
+test('dragging a service changes its position within the email, not its billing or the email order',async t=>{
+  const p = await open(t,1440,{reducedMotion:'reduce'});
+  await add(p,'order@example.com');
+  await add(p,'other@example.com');
+  const owner = p.locator('article').filter({hasText:'order@example.com'});
+  for (const service of ['Claude Code','Kimi']) {
+    await owner.locator('[data-add-service]').click();
+    await p.locator('#services').selectOption(service);
+    await save(p);
+  }
+  const names = ()=>owner.locator('.service strong').allInnerTexts();
+  const book = ()=>p.evaluate(()=>JSON.parse(localStorage.getItem('daymark.book.v1')).records);
+  const original = await book();
+  const rows = owner.locator('tr');
+  const move = async (from,to,below)=>{
+    await owner.evaluate(n=>n.scrollIntoView({block:'center'}));
+    const handle = rows.nth(from).locator('[data-grab]');
+    const box = await rows.nth(to).boundingBox();
+    const start = await point(handle);
+    await p.mouse.move(start.x,start.y);
+    await p.mouse.down();
+    await p.mouse.move(start.x,box.y+(below ? box.height-6 : 6),{steps:10});
+    assert.equal(await p.locator('#drag-label').innerText(),(below ? 'After ' : 'Before ')+(await names())[to]);
+    await p.mouse.up();
+    await p.locator('#receipt').waitFor();
+  };
+  await move(2,0,false);
+  assert.deepEqual(await names(),['Codex','Kimi','Claude Code']);
+  await p.locator('#undo').click();
+  await p.locator('#receipt').waitFor({state:'hidden'});
+  assert.deepEqual(await book(),original);
+  await move(0,2,true);
+  await p.reload();
+  assert.deepEqual(await names(),['Claude Code','Codex','Kimi']);
+  assert.deepEqual(await book(),[original[1],original[3],original[2],original[0]]);
+  assert.deepEqual(await p.locator('article h2').allInnerTexts(),['order@example.com','other@example.com']);
+  await rows.first().locator('[data-grab]').press('Enter');
+  await p.getByRole('button',{name:'Move down'}).press('Enter');
+  await p.locator('#receipt').waitFor();
+  assert.deepEqual(await names(),['Codex','Claude Code','Kimi']);
+  await drag(p,rows.first().locator('[data-grab]'),'claim');
+  assert.match(await rows.first().innerText(),/Claimed/);
+});
+
 test('drag updates only the selected email and preserves past starts, ends and claims in history, calendar and backup', async t => {
   const p = await open(t);
   await add(p,'same@work.example');
@@ -447,7 +492,7 @@ test('drag updates only the selected email and preserves past starts, ends and c
   assert.equal(await p.locator('#active-count').innerText(),'2');
   await drag(p,grip,'claim');
   assert.match(await work.innerText(),/Claimed Mar 28/);
-  assert.match(await home.innerText(),/12 days left/);
+  assert.match(await home.innerText(),/10 days left/);
   assert.equal(await p.locator('#window-count').innerText(),'1');
   assert.equal(await p.locator('#active-count').innerText(),'2');
   await drag(p,grip,'end');
@@ -456,9 +501,9 @@ test('drag updates only the selected email and preserves past starts, ends and c
   await p.clock.setFixedTime(new Date('2026-03-30T14:00Z'));
   await p.reload();
   await drag(p,grip,'start');
-  assert.match(await work.innerText(),/14 days left/);
+  assert.match(await work.innerText(),/12 days left/);
   assert.match(await work.locator('.email-stats').innerText(),/Mar 26, 2026.*Mar 30, 2026/s);
-  assert.match(await home.innerText(),/10 days left/);
+  assert.match(await home.innerText(),/8 days left/);
   assert.equal(await p.locator('#active-count').innerText(),'2');
   await work.locator('[data-history]').click();
   const history = p.locator('.timeline li');
@@ -483,6 +528,32 @@ test('drag updates only the selected email and preserves past starts, ends and c
   await restore.locator('article').filter({hasText:'same@work.example'}).locator('[data-history]').click();
   assert.deepEqual(await restore.locator('.timeline .kind').allInnerTexts(),
     ['Subscribed','Ended','Withdrawal claimed','Subscribed']);
+});
+
+test('phone drags reorder expanded and collapsed services without changing billing',async t=>{
+  const p = await open(t,390,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  await add(p,'phone@example.com');
+  await p.locator('[data-add-service]').click();
+  await save(p);
+  const touch = await p.context().newCDPSession(p);
+  const handles = p.locator('[data-grab]');
+  for (const compact of [false,true]) {
+    if (compact) { await p.locator('#fold-all').tap(); }
+    await p.locator('.email-detail').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await p.evaluate(()=>Promise.all(document.getAnimations().map(anim=>anim.finished.catch(()=>{}))));
+    const start = await point(handles.first()), end = await point(handles.last());
+    const send = (type,pos)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:pos ? [pos] : []});
+    await send('touchStart',start);
+    await send('touchMove',{x:start.x,y:start.y+32});
+    await send('touchMove',end);
+    await send('touchEnd');
+    await p.locator('#receipt').waitFor();
+    await p.reload();
+    assert.deepEqual(await p.locator('.service strong').allInnerTexts(),
+      compact ? ['Claude Code','Codex'] : ['Codex','Claude Code']);
+    assert.equal(await p.locator('#active-count').innerText(),'2');
+    assert.equal(await p.locator('#window-count').innerText(),'2');
+  }
 });
 
 test('touch drag on a narrow phone can claim, undo, end and restart without opening an editor', async t => {
@@ -521,7 +592,7 @@ test('keyboard quick actions, stop and resume, and failed Undo preserve dates, s
   assert.equal(await p.locator('#active-count').innerText(),'1');
   assert.equal(await grip.evaluate(n=>document.activeElement===n),true);
   await choose(p,grip,'resume');
-  assert.match(await p.locator('#rows').innerText(),/Active.*14 days left.*Apr 26, 2026/s);
+  assert.match(await p.locator('#rows').innerText(),/Active.*12 days left.*Apr 26, 2026/s);
   await grip.focus();
   await p.keyboard.press('Enter');
   await p.keyboard.press('Tab');
@@ -547,7 +618,7 @@ test('keyboard quick actions, stop and resume, and failed Undo preserve dates, s
   assert.equal(await p.locator('#window-count').innerText(),'1');
   assert.equal(await grip.evaluate(n=>document.activeElement===n),true);
   await p.reload();
-  assert.match(await p.locator('#rows').innerText(),/Active.*14 days left.*Apr 26, 2026/s);
+  assert.match(await p.locator('#rows').innerText(),/Active.*12 days left.*Apr 26, 2026/s);
 });
 
 
@@ -557,9 +628,9 @@ test('restart in the editor keeps prior dates corrected before or after changing
     await p.locator('#add').click();
     await p.locator('#account').fill(timing+'@example.com');
     await p.locator('#status').selectOption('ended');
-    await p.locator('#start').fill('2026-03-20');
     await p.locator('#ended').fill('2026-03-22');
     await p.locator('#more-fields summary').click();
+    await p.locator('#start').fill('2026-03-20');
     await p.locator('#claimed').fill('2026-03-22');
     await save(p);
     const email = p.locator('article').filter({hasText:timing+'@example.com'});
@@ -641,7 +712,7 @@ test('restarting keeps an earlier custom deadline open and makes the two claims 
   assert.match(await p.locator('#rows').innerText(),/Claimed Mar 26/);
 });
 
-test('Ended records a past subscription from the main form with both dates in view', async t => {
+test('Ended accepts an end date alone and validates a known signup under earlier dates', async t => {
   const p = await open(t,390);
   await p.locator('#add').click();
   await p.locator('#account').fill('history@example.com');
@@ -652,6 +723,8 @@ test('Ended records a past subscription from the main form with both dates in vi
   assert.equal(await p.locator('#more-fields').evaluate(el=>el.open),false);
   assert.equal(await p.locator('#until').isVisible(),false);
   assert.equal(await end.evaluate(el=>el.required),true);
+  assert.equal(await start.isVisible(),false);
+  await p.locator('#more-fields summary').click();
   await start.fill('2025-11-07');
   assert.equal(await end.evaluate(el=>el.validity.valueMissing),true);
   await end.fill('2025-11-06');
@@ -687,10 +760,39 @@ test('Ended records a past subscription from the main form with both dates in vi
   await p.locator('#status').selectOption('ended');
   assert.equal(await end.inputValue(),'2025-11-29');
   await p.locator('#status').selectOption('canceled');
+  await p.locator('#until').fill('2025-11-30');
   await save(p);
-  assert.equal(await row.locator('.status').innerText(),'Canceled');
+  assert.equal(await row.locator('.status').innerText(),'Ended');
   await p.locator('[data-history]').click();
-  assert.deepEqual(await p.locator('.timeline time').allInnerTexts(),['Nov 7, 2025']);
+  assert.deepEqual(await p.locator('.timeline time').allInnerTexts(),['Nov 30, 2025','Nov 7, 2025']);
+});
+
+test('Canceled and Ended save only the required end date and no inferred reminder',async t=>{
+  const p = await open(t);
+  for (const [status,field] of [['canceled','until'],['ended','ended']]) {
+    await p.locator('#add').click();
+    await p.locator('#account').fill(status+'@example.com');
+    await p.locator('#status').selectOption(status);
+    assert.deepEqual(await p.locator('#billing input[type=date]:visible').evaluateAll(nodes=>nodes.map(n=>n.id)),[field]);
+    assert.equal(await p.locator('#withdrawal').isVisible(),false);
+    await p.locator('#save').click();
+    assert.ok(await p.locator('#'+field).evaluate(el=>el.validity.valueMissing));
+    await p.locator('#'+field).fill('2026-03-22');
+    await save(p);
+    await p.reload();
+    const row = p.locator('article').filter({hasText:status+'@example.com'});
+    await row.locator('[data-history]').click();
+    assert.deepEqual(await p.locator('.timeline time').allInnerTexts(),['Mar 22, 2026']);
+    await p.keyboard.press('Escape');
+    await row.locator('[data-edit]').click();
+    assert.equal(await p.locator('#start').inputValue(),'');
+    assert.equal(await p.locator('#'+field).inputValue(),'2026-03-22');
+    await p.locator('#status').selectOption('active');
+    await save(p);
+    await row.locator('[data-history]').click();
+    assert.deepEqual(await p.locator('.timeline time').allInnerTexts(),['Mar 26, 2026','Mar 22, 2026']);
+    await p.keyboard.press('Escape');
+  }
 });
 
 test('a service shortcut logs earlier periods for the same plan without editing its current subscription',async t=>{
@@ -716,6 +818,7 @@ test('a service shortcut logs earlier periods for the same plan without editing 
   assert.equal(await p.locator('#custom-plan').inputValue(),active.plan);
   assert.equal(await p.locator('#status').inputValue(),'ended');
   for(const field of ['start','ended','notes','price']) { assert.equal(await p.locator('#'+field).inputValue(),''); }
+  await p.locator('#more-fields summary').click();
   await p.locator('#start').fill('2026-03-01');
   await p.locator('#ended').fill('2026-03-05');
   await p.locator('#price').fill('12');
@@ -749,6 +852,7 @@ test('history on a masked email-only account keeps a recent past claim separate 
   await p.getByRole('heading',{name:'Show account details?'}).waitFor();
   await p.locator('#reveal').click();
   assert.equal(await p.locator('#account').inputValue(),'earlier@example.com');
+  await p.locator('#more-fields summary').click();
   await p.locator('#start').fill('2026-03-20');
   await p.locator('#status').selectOption('canceled');
   await p.locator('#until').fill('2026-04-19');
@@ -1056,8 +1160,9 @@ test('suspended service stays visible in compact view, filters and reload, with 
   await reportSuspension(p,old);
   await p.reload();
   const flag = owner.locator('[data-suspension]');
-  assert.match(await flag.innerText(),/Suspended on Claude Code/);
-  assert.match(await old.innerText(),/Login suspended/);
+  assert.equal(await flag.innerText(),'Suspended');
+  assert.equal(await old.locator('.access .status').innerText(),'Suspended');
+  assert.equal(await owner.locator('tr').count(),2);
   assert.doesNotMatch(await owner.locator('[data-id=unrelated]').innerText(),/suspended/i);
   assert.deepEqual(await p.locator('.metric').allInnerTexts(),totals);
   await owner.locator('[data-fold]').click();
@@ -1068,11 +1173,13 @@ test('suspended service stays visible in compact view, filters and reload, with 
   assert.deepEqual(await p.locator('#rows h2').allInnerTexts(),['oldest@example.com']);
   assert.equal(await owner.locator('[data-grab]').count(),1);
   await flag.click();
+  await p.locator('#action-dock [data-review-report]').click();
   assert.match(await p.locator('#consequence').innerText(),/Mar 26, 2026/);
   await p.locator('#keep').click();
   assert.ok(await flag.isVisible());
   await p.locator('#privacy').click();
-  await flag.click();
+  await flag.press('Enter');
+  await p.locator('#action-dock [data-review-report]').press('Enter');
   assert.doesNotMatch(await p.locator('#confirm').innerHTML(),/@example/);
   await p.locator('#accept').click();
   await p.locator('#reset').click();
@@ -1122,15 +1229,44 @@ test('suspended logins are skipped by Find email and rejected by the editor and 
   await p.locator('#service').fill('Claude');
   assert.ok(await p.locator('#save').isDisabled());
   await p.locator('#status').selectOption('ended');
+  await p.locator('#more-fields summary').click();
   await p.locator('#start').fill('2025-01-03');
   await p.locator('#ended').fill('2025-01-20');
   await save(p);
-  assert.equal(await p.locator('[data-suspension]').count(),1);
+  assert.equal(await p.locator('tr .status.suspended').count(),2);
   await p.locator('#privacy').click();
   await p.locator('#find-email').click();
   await p.locator('#find-service').selectOption('Claude Code');
   assert.doesNotMatch(await p.locator('#panel').innerHTML(),/@example/);
   assert.match(await p.locator('#recommendations .suspension-note').innerText(),/Email \d/);
+});
+
+test('one shared suspension covers older flags under both names and clears both together',async t=>{
+  const p = await open(t);
+  const reports = ['Codex','ChatGPT'].map(service=>({
+    id:service,account:'shared@example.com',status:'suspended',service,reported:'2026-03-20'
+  }));
+  await p.evaluate(records=>localStorage.setItem('daymark.book.v1',JSON.stringify({version:1,records})),reports);
+  await p.reload();
+  assert.equal(await p.locator('tr .status.suspended').count(),1);
+  await p.locator('[data-suspension]').click();
+  await p.locator('#accept').click();
+  await p.locator('#confirm').waitFor({state:'hidden'});
+  await p.reload();
+  assert.equal(await p.locator('[data-suspension]').count(),0);
+  assert.equal(await p.locator('article h2').innerText(),'shared@example.com');
+});
+
+test('a saved cancellation with no known end remains editable without guessing a date',async t=>{
+  const p = await open(t);
+  await comparisonBook(p);
+  await p.locator('[data-id=unknown] [data-edit]').click();
+  await p.locator('#notes').fill('Still unknown');
+  await save(p);
+  await p.reload();
+  await p.locator('[data-id=unknown] [data-edit]').click();
+  assert.equal(await p.locator('#notes').inputValue(),'Still unknown');
+  assert.equal(await p.locator('#until').inputValue(),'');
 });
 
 test('record a suspended login with no subscription, restore it, and keep the email',async t=>{
@@ -1144,7 +1280,9 @@ test('record a suspended login with no subscription, restore it, and keep the em
   await p.reload();
   assert.equal(await p.locator('#result-count').innerText(),'1 email · 0 plans');
   assert.equal(await p.locator('#monthly').innerText(),'$0.00');
-  assert.match(await p.locator('#rows').innerText(),/Suspended on GLM/);
+  assert.equal(await p.locator('#rows tr .service strong').innerText(),'GLM');
+  assert.equal(await p.locator('#rows tr .access .status').innerText(),'Suspended');
+  assert.match(await p.locator('#rows tr .start-date').innerText(),/Reported.*Mar 26, 2026/s);
   await p.locator('#find-email').click();
   await p.locator('#find-service').selectOption('GLM');
   assert.match(await p.locator('#recommendations').innerText(),/suspended/i);
@@ -1177,13 +1315,20 @@ test('suspensions survive backup, plan deletion and drag menus while active bill
   const grip = row.locator('[data-grab]');
   await reportSuspension(p,row);
   assert.equal(await p.locator('#active-count').innerText(),'1');
+  await p.locator('#fold-all').click();
+  await p.locator('.compact-services [data-grab]').click();
+  assert.ok(await p.locator('#action-dock [data-quick=stop]').isVisible());
+  await p.keyboard.press('Escape');
+  await p.locator('#fold-all').click();
   await drag(p,grip,'claim');
   assert.match(await row.innerText(),/Claimed/);
   await drag(p,grip,'stop');
-  assert.match(await row.innerText(),/Ending/);
+  assert.equal(await row.locator('.status').innerText(),'Suspended');
+  assert.match(await row.innerText(),/Ends Apr 25/);
   await p.locator('#undo').click();
   await p.locator('#receipt').waitFor({state:'hidden'});
-  assert.match(await row.innerText(),/Active/);
+  assert.equal(await row.locator('.status').innerText(),'Suspended');
+  assert.match(await row.innerText(),/Next renewal.*Apr 26, 2026/s);
   assert.ok(await p.locator('[data-suspension]').isVisible());
   await choose(p,grip,'stop');
   await grip.click();
@@ -1193,7 +1338,8 @@ test('suspensions survive backup, plan deletion and drag menus while active bill
   await row.locator('[data-options]').click();
   await p.locator('#remove').click();
   await p.locator('#accept').click();
-  await row.waitFor({state:'detached'});
+  await row.locator('[data-edit]').waitFor({state:'detached'});
+  assert.equal(await row.locator('.status').innerText(),'Suspended');
   assert.equal(await p.locator('[data-suspension]').count(),1);
   assert.equal(await p.locator('#result-count').innerText(),'1 email · 0 plans');
   await p.locator('#preferences').click();
@@ -1240,13 +1386,13 @@ test('two suspensions on one email can be cleared separately, even with no avail
   await p.locator('#filter-service').selectOption('R&D <Studio>');
   await p.locator('#show').selectOption('suspended');
   await p.locator('#filter-form .primary').tap();
-  assert.match(await p.locator('[data-suspension]').innerText(),/R&D <Studio>/);
-  assert.equal(await p.locator('#rows [data-grab]').count(),0);
+  assert.match(await p.locator('#rows tr .service').innerText(),/R&D <Studio>/);
+  assert.equal(await p.locator('#rows [data-grab]').count(),1);
   await p.locator('[data-suspension]').tap();
   await p.locator('#accept').tap();
   await p.locator('#reset').click();
   assert.equal(await p.locator('[data-suspension]').count(),1);
-  assert.match(await p.locator('[data-suspension]').innerText(),/Codex/);
+  assert.match(await p.locator('tr:has([data-suspension]) .service').innerText(),/Codex/);
   await row.locator('[data-options]').tap();
   await p.getByRole('button',{name:'Clear suspension',exact:true}).tap();
   await p.locator('#accept').tap();

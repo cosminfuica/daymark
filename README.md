@@ -32,7 +32,7 @@
 https://github.com/user-attachments/assets/40114f31-82dc-452e-b429-0328b8ee287a
 
   <p align="center">
-    <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-1-dark.svg"><img src=".github/readme/spec-1-light.svg" alt="First run: Open index.html" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-2-dark.svg"><img src=".github/readme/spec-2-light.svg" alt="Offline storage: Browser profile" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-3-dark.svg"><img src=".github/readme/spec-3-light.svg" alt="Backup file: Plain-text JSON" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-4-dark.svg"><img src=".github/readme/spec-4-light.svg" alt="Service presets: 10 plus custom services" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-5-dark.svg"><img src=".github/readme/spec-5-light.svg" alt="Shared host: macOS" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-6-dark.svg"><img src=".github/readme/spec-6-light.svg" alt="Host runtime: Node.js 24+" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-7-dark.svg"><img src=".github/readme/spec-7-light.svg" alt="Private access: Tailscale" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-8-dark.svg"><img src=".github/readme/spec-8-light.svg" alt="Shared storage: SQLite" width="25%"></picture>
+    <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-1-dark.svg"><img src=".github/readme/spec-1-light.svg" alt="First run: Open index.html" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-2-dark.svg"><img src=".github/readme/spec-2-light.svg" alt="Offline storage: Browser profile" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-3-dark.svg"><img src=".github/readme/spec-3-light.svg" alt="Backup file: Plain-text JSON" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-4-dark.svg"><img src=".github/readme/spec-4-light.svg" alt="Service presets: 8 plus custom services" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-5-dark.svg"><img src=".github/readme/spec-5-light.svg" alt="Shared host: macOS" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-6-dark.svg"><img src=".github/readme/spec-6-light.svg" alt="Host runtime: Node.js 24+" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-7-dark.svg"><img src=".github/readme/spec-7-light.svg" alt="Private access: Tailscale" width="25%"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/spec-8-dark.svg"><img src=".github/readme/spec-8-light.svg" alt="Shared storage: SQLite" width="25%"></picture>
   </p>
 </div>
 
@@ -83,9 +83,10 @@ Choose **Add account** and enter an email or login name. Select **Email only** t
 | Record a purchase | Set **Purchased via**, **Billing cycle**, and **Currency**. Check the [suggested price](PRICING.md) against your receipt for the whole cycle. Override it or enter a missing price. Use **Other** and **Custom plan** for names outside the catalog. |
 | Compare logins | Choose **Collapse all** to keep names and statuses visible. **Active** counts emails with access to at least one service. **Inactive** includes empty accounts. The top summary counts plans, even when two plans share a service. |
 | Find an earlier end date | Open **Filter**, choose a service, and sort by **End date**. **Ended from** and **Ended through** include both days. The header shows the latest matching end. Undated emails sort last and disappear from date ranges. **Reset** clears the filters. |
-| Add a past subscription | Open the email's history and choose **Add past subscription**. The same action on a service also fills in the plan. For a new email, choose **Ended**. Enter the start and end dates, then **Save past subscription**. |
+| Add a past subscription | Open the email's history and choose **Add past subscription**. The same action on a service also fills in the plan. For a new email, choose **Ended**. Enter **Ended on** and choose **Save past subscription**. |
 | Check upcoming dates | Choose **Calendar**. On wider screens, select a marked day to narrow the list. An earlier period opens history. A current entry opens its editor. |
-| Update a plan | Drag the six-dot handle onto an action, or drag the service on a collapsed email. You can also tap the handle, press Enter, or open **Subscription actions**. Press Escape or release outside the targets to cancel. |
+| Reorder services | With the default sort, drag the six-dot handle above or below another service on the same email. You can also tap the handle and choose **Move up** or **Move down**. |
+| Update a plan | Drag the handle sideways onto an action, or drag the service on a collapsed email. You can also tap the handle, press Enter, or open **Subscription actions**. Press Escape or release outside the targets to cancel. |
 | Undo a quick update | While the confirmation is visible, check the email and choose **Undo**, `Cmd+Z` on Mac, or `Ctrl+Z` on Windows. |
 
 For example, after you cancel with a provider, choose **Stop renewal**. The charge drops out of recurring spend, but the login stays active through **Access until**. Use **End now** only if access ended today.
@@ -156,9 +157,9 @@ Daymark ignores case and surrounding spaces when grouping emails, but keeps plus
 
 Choose **Mark suspended** in the service menu and confirm the email and service. Without a plan, use **Add account** or **Add service** and set **Status** to **Suspended**. After upgrading, refresh open tabs before your first report.
 
-The warning covers every plan and store for that email and service. Claude and Claude Code match. Codex and ChatGPT are separate. Reports sync on the shared list, travel with backups, and survive deletion of the last plan. Find reports under **Filter**, **Show**, **Suspended logins**.
+The red **Suspended** status covers every plan and store for that email and service. Codex and ChatGPT share one service, as do Antigravity and Gemini. Both names in each pair share suspension checks and **Find email** history. Reports sync on the shared list, travel with backups, and survive deletion of the last plan. Find reports under **Filter**, **Show**, **Suspended logins**.
 
-Daymark blocks new starts, scheduled subscriptions, and resumed renewals for that login. Existing charges still count. You can record past periods, changes to billing, or claims. When access returns, choose **Clear suspension** on the warning or in the editor. Clearing a report never starts a plan.
+Daymark blocks new starts, scheduled subscriptions, and resumed renewals for that login. Existing charges still count. You can record past periods, changes to billing, or claims. When access returns, select the red **Suspended** badge and confirm **Clear suspension**. Clearing a report never starts a plan.
 
 </details>
 
@@ -166,9 +167,11 @@ Daymark blocks new starts, scheduled subscriptions, and resumed renewals for tha
 <details>
 <summary><b>How do I keep past periods, renewals, and claims separate?</b></summary>
 
-Use **Ended** for a completed period. Both dates must be today or earlier, with the end on or after the start. The price is optional. Record an earlier claim under **Earlier dates and notes**. Daymark warns about duplicate periods. A past period appears in history and on the calendar without adding recurring spend. A recent signup can still have an open withdrawal window.
+Use **Ended** for a completed period. Enter the date access ended, no later than today. The price is optional. Daymark shows the end in history and on the calendar without adding recurring spend.
 
-Use **Canceled** if renewal stopped. Enter the last paid day in **Access until**, or leave it blank if unknown. **Resume renewal** restores the recurring estimate without resetting the signup date. **Start today** saves earlier dates and carries the current price and notes into the new period. It starts a new withdrawal estimate unless you turned tracking off for the previous paid period.
+Use **Canceled** if renewal stopped. Enter the last paid day in **Access until**. Access includes that day. **Resume renewal** restores the recurring estimate without resetting the signup date. **Start today** keeps earlier dates, the current price, and notes for the new period.
+
+Neither status needs a signup date. If you know it, open **Earlier dates and notes** to record it and any claim. Without a signup date, Daymark skips the withdrawal estimate. Update the Mac host and refresh older tabs before saving end-only records. Older versions cannot read them.
 
 If two reminders overlap, check the start date under **Current** or **Earlier**. **Withdrawal claimed** records today and closes just that reminder. It does not change access or billing. **Clear claim** restores the reminder if the window is still open.
 
@@ -177,7 +180,7 @@ If two reminders overlap, check the start date under **Current** or **Earlier**.
 <details>
 <summary><b>How does Daymark estimate deadlines and costs?</b></summary>
 
-- **Withdrawal windows** lists open estimates in deadline order. With the 14-day setting, a March 1 signup shows **Ends today** on March 15, using your local date. Renewals do not restart the clock. Choose **Custom date** or **Off** to override it. Check your purchase terms and [EU consumer guidance](https://europa.eu/youreurope/citizens/consumers/shopping/returns/) for eligibility and deadlines.
+- **Withdrawal windows** lists open reminders in date order. The 14-day setting uses day 13 as a safety margin. Signup is day 1, so a March 1 signup shows **Ends today** on March 13. Renewals do not restart the clock. Choose **Custom date** or **Off** to override it. Check your purchase terms and [EU consumer guidance](https://europa.eu/youreurope/citizens/consumers/shopping/returns/) for eligibility and deadlines.
 - **Latest start** means a new period. To correct the original signup or set a different renewal schedule, edit **First subscribed** or **First billing date after signup**. A monthly plan billed on January 31 returns to March 31 after February.
 - **Monthly spend** shows monthly and annual estimates by currency. Daymark counts 52 weekly payments per year and never combines currencies. An asterisk means a price is missing. **Free** selects **No subscription** and adds no recurring cost.
 

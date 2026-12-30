@@ -105,6 +105,23 @@ test('end range includes historical end dates, excludes open access and ignores 
 const suspended = {id:'flag',account:' WORK@example.com ',service:'Claude-Code',status:'suspended',reported:day};
 const old = past('old',base.account,'2022-01-03','2022-03-01');
 
+test('shared plans use one preset, recommendation history and suspension across both names',()=>{
+  for (const [service,alias] of [['Codex','ChatGPT'],['Antigravity','Gemini']]) {
+    const history = {...old,service:alias};
+    assert.equal(L.recommend([history],service,day)[0]?.end,old.ended);
+    assert.equal(Catalog.services.filter(s=>[service,alias].includes(s.name)).length,1);
+    assert.throws(()=>L.change([{...suspended,service:alias}],null,{...base,service},day),/suspended/i);
+    const legacy = [{...suspended,service},{...suspended,service:alias,id:'other'}];
+    assert.deepEqual(roundTrip(legacy),legacy);
+    assert.throws(()=>L.clearSuspension(legacy,legacy.slice(0,1),legacy[0]),/changed/);
+    assert.throws(()=>L.clearSuspension([legacy[0],{...legacy[1],reported:'2026-03-27'}],legacy,legacy[0]),/changed/);
+    const plans = [{...base,service},{...base,service:alias,id:'second'}];
+    assert.deepEqual(roundTrip(plans),plans);
+    assert.throws(()=>L.change([plans[0]],null,plans[1],day),/already listed/);
+  }
+  assert.equal(cost('Antigravity','Google AI Plus'),499);
+});
+
 test('a report covers one login across service aliases, plans and stores, including after plan deletion',()=>{
   const next = {...old,id:'next',account:'work+lab@example.com',ended:'2023-02-01'};
   const other = {...old,id:'other',service:'Codex'};

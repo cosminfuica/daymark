@@ -12,15 +12,15 @@ const subscription = {
 };
 const other = { ...subscription, id: 'two', account: 'other@example.com' };
 
-test('the 14-day reminder counts calendar days after signup, including the final day', () => {
+test('the default reminder ends on day 13, counting signup as day one', () => {
   const at = day => describe(subscription, day);
-  assert.equal(at('2024-01-31').remaining, 14);
-  assert.equal(at('2024-02-13').remaining, 1);
-  assert.equal(at('2024-02-14').deadline, '2024-02-14');
-  assert.equal(at('2024-02-14').open, true);
-  assert.equal(at('2024-02-14').remaining, 0);
-  assert.equal(at('2024-02-15').open, false);
-  assert.equal(at('2024-02-29').deadline, '2024-02-14');
+  assert.equal(at('2024-01-31').remaining, 12);
+  assert.equal(at('2024-02-11').remaining, 1);
+  assert.equal(at('2024-02-12').deadline, '2024-02-12');
+  assert.equal(at('2024-02-12').open, true);
+  assert.equal(at('2024-02-12').remaining, 0);
+  assert.equal(at('2024-02-13').open, false);
+  assert.equal(at('2024-02-29').deadline, '2024-02-12');
   assert.equal(describe({ ...subscription, withdrawal: 'off' }, '2024-02-01').deadline, null);
   assert.equal(describe({ ...subscription, withdrawal: '2024-02-07' }, '2024-02-01').remaining, 6);
 });
@@ -79,7 +79,7 @@ test('spend rounds after summing and keeps different currencies separate', () =>
 test('the calendar has one reminder per window and correctly spaced renewals', () => {
   const sub = { ...subscription, cycle: 'weekly' };
   assert.deepEqual(events([sub], '2024-02').map(e => [e.date, e.kind]), [
-    ['2024-02-07', 'Renewal'], ['2024-02-14', 'Withdrawal'], ['2024-02-14', 'Renewal'],
+    ['2024-02-07', 'Renewal'], ['2024-02-12', 'Withdrawal'], ['2024-02-14', 'Renewal'],
     ['2024-02-21', 'Renewal'], ['2024-02-28', 'Renewal']
   ]);
   assert.deepEqual(events([sub], '2024-01').map(e => e.kind), ['Subscribed']);
