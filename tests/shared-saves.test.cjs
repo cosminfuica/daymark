@@ -102,23 +102,21 @@ async function replay(origin, action, history) {
   return {requests, outcome};
 }
 
-test('a shared edit or delete never overwrites a peer save, including on retry', async t => {
+test('a shared edit or delete never overwrites a peer save, including on retry', {timeout:45_000}, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daymark-saves-'));
+  const server = startServer({file:path.join(dir, 'book.sqlite'), port:0});
+  t.after(async () => (await server).close());
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
-  const host = await startServer({file:path.join(dir, 'book.sqlite'), port:0});
-  try {
-    for (const action of ['edit', 'delete']) {
-      const totals = {saved:0, stale:0, busy:0};
-      const histories = [[]];
-      for (const history of histories) {
-        const {requests, outcome} = await replay(host.localURL, action, history);
-        totals[outcome]++;
-        histories.push(...extensions(history, requests));
-      }
-      t.diagnostic(`${action}: ${histories.length} histories ${JSON.stringify(totals)}`);
-      assert.deepEqual(totals, {saved:39, stale:210, busy:6});
+  const {localURL} = await server;
+  for (const action of ['edit', 'delete']) {
+    const totals = {saved:0, stale:0, busy:0};
+    const histories = [[]];
+    for (const history of histories) {
+      const {requests, outcome} = await replay(localURL, action, history);
+      totals[outcome]++;
+      histories.push(...extensions(history, requests));
     }
-  } finally {
-    await host.close();
+    t.diagnostic(`${action}: ${histories.length} histories ${JSON.stringify(totals)}`);
+    assert.deepEqual(totals, {saved:39, stale:210, busy:6});
   }
 });
