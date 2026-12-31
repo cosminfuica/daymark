@@ -18,7 +18,7 @@ Open the offline file at desktop width. Require **Email accounts**, **Sample dat
 
 ## Driving conventions
 
-Run the first three recipes before saving anything. Return to unfiltered Overview between passes. A fresh launch means a new disposable profile, not a second tab. Run each first-save journey in its own fresh book. Use the [skill's cleanup](../SKILL.md#cleanup) after every attempt.
+For a full run, check search, spend, and calendar before saving anything. Return to unfiltered Overview between passes. Use a new disposable profile for each first save, not a second tab. Follow the [cleanup steps](../SKILL.md#cleanup) after every attempt.
 
 ## Proof and failure reporting
 

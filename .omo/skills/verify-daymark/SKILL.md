@@ -11,7 +11,7 @@ Read the [feature map](features/README.md) and the selected recipe. Use only the
 
 Open the checkout's `index.html` directly. No build, server, port, credentials, migrations, or environment file are needed. A fresh browser generates the examples. **Do not serve this directory over HTTP.** That selects the shared Mac API instead of browser storage.
 
-Use the **browser** skill's owned engine on macOS with Google Chrome. Run these blocks in one OmO JS kernel from the project root. For a separate worktree, set `root` to its absolute path and `proof` to a new directory in the main checkout's `.checks/verify-daymark/`. Keep proof outside all cleanup targets.
+Use the **browser** skill's owned engine on macOS with Google Chrome. Run these blocks in one OmO JS kernel from the checkout under test. For a temporary worktree, set `proof` to a new directory in an authorized location outside all cleanup targets.
 
 ```js
 const { join } = await import('node:path')
@@ -72,7 +72,7 @@ Stop on failure. Record the URL, count and visible error. Never clear a profile 
 
 Use the selectors and expected results in the map. Start with **Find email** for a smoke check. Drive clicks, typing, selections and navigation through OmO. Use `evaluate` only for observations. Wait for the specified state, not a timer.
 
-Run the matching [repository tests](../../../VERIFICATION.md#automated-tests) too. For the offline browser suite, use Node 24+, Chrome and Playwright on the Node module path:
+Run the matching [repository tests](../../../VERIFICATION.md#automated-tests) too. For the offline suite, use Node 24+, Chrome, and Playwright on the Node module path. Use Playwright 1.66.1 if 1.62.1 misreports the disabled **Off** option in the keyboard quick actions test.
 
 ```sh
 node --test --test-concurrency=1 --test-timeout=45000 tests/browser.cjs
@@ -115,7 +115,3 @@ print(receipt)
 ```
 
 Require `exited`, `profileGone`, and all expected files. Reopen the result screenshot and record after teardown. Report the evidence path, test exit status, and outcome per entry point. Keep incomplete attempts separate from passing runs.
-
-## Helpers
-
-No project helper to install. `at`, `doctor`, and `capture` live only in the kernel. Use a fresh launch for another sample book after the first save.

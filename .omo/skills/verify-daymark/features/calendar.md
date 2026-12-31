@@ -15,7 +15,7 @@ Choose **Calendar** in the top navigation or open `index.html#calendar` directly
 
 Preconditions: fresh samples at desktop width. Start each pass on Overview.
 
-1. **Enter.** Run `await at('a[href="#calendar"]').click()`. For the direct-link pass use `await page.goto(url + '#calendar')` instead. Wait for `await at('#calendar-view .event').waitFor()`. Record the month in `#calendar-view h2` and the event count in `#result-count`.
+1. **Enter.** Run `await at('a[href="#calendar"]').click()`. For the direct-link pass, run `await page.goto(url + '#calendar')` followed by `await page.reload()` instead. Changing only the hash skips startup. Wait for `await at('#calendar-view .event').waitFor()`. Record the month in `#calendar-view h2` and the event count in `#result-count`.
 2. **Navigate.** `await at('#next').click()` advances the month. `await at('#prev').click()` returns to the recorded month. Advance again and use `await at('#today').click()` to restore it.
 3. **Select.** Run `const day = await page.evaluate(() => document.querySelector('#calendar-view button[data-date]').dataset.date)`. Click ``await at(`[data-date="${day}"]`).click()``. The button now has `aria-pressed="true"`. Capture the selected date and check that every `.agenda time` has `datetime` equal to `day`, with at least one result.
 4. **Restore.** `await at('#whole-month').click()` restores the original event count. `await at('a[href="#overview"]').click()` returns to **Email accounts**.
